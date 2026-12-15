@@ -50,7 +50,7 @@ function openWorkerHistory(userId){
    MODALS — flows + infra
    ============================================================ */
 function showModal(html,cls){document.getElementById('modal').innerHTML=`<div class="scrim" onclick="bgClose(event)"><div class="sheet${cls?' '+cls:''}">${html}</div></div>`;document.body.style.overflow='hidden';}
-function closeModal(){document.getElementById('modal').innerHTML='';document.body.style.overflow='';closeSjJobPop();}
+function closeModal(){hideAddrSug();document.getElementById('modal').innerHTML='';document.body.style.overflow='';closeSjJobPop();}
 function bgClose(e){if(e.target.classList.contains('scrim'))closeModal();}
 function toast(msg){const el=document.getElementById('toast');el.innerHTML='<i class="ti ti-check"></i>'+msg;el.classList.add('show');clearTimeout(window.__t);window.__t=setTimeout(()=>el.classList.remove('show'),3400);}
 function headX(title,sub){return `<div class="sheet-head"><div><div class="sheet-title">${title}</div>${sub?`<div class="sheet-sub">${sub}</div>`:''}</div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>`;}
@@ -234,7 +234,7 @@ function addrListRows(id){
   const st=ADDR_LISTS[id];if(!st)return'';
   if(!st.items.length)return '<p class="hint">No additional addresses.</p>';
   return st.items.map((a,i)=>`<div class="field-row" style="margin-bottom:8px;align-items:flex-end">
-    <div class="field" style="margin:0;flex:2"><label>${i===0?'Address':''}</label><input type="text" value="${tEsc(a.address)}" placeholder="123 Main St, City, NJ" onchange="addrListUpdate('${id}',${i},'address',this.value)"></div>
+    <div class="field" style="margin:0;flex:2"><label>${i===0?'Address':''}</label><input type="text" value="${tEsc(a.address)}" placeholder="123 Main St, City, NJ" autocomplete="off" oninput="addrAc(this)" onblur="addrAcBlur()" onchange="addrListUpdate('${id}',${i},'address',this.value)"></div>
     <div class="field" style="margin:0"><label>${i===0?'Name':''}</label><input type="text" value="${tEsc(a.name)}" placeholder="Contact name" onchange="addrListUpdate('${id}',${i},'name',this.value)"></div>
     <div class="field" style="margin:0"><label>${i===0?'Phone':''}</label><input type="tel" value="${tEsc(a.phone)}" placeholder="Phone" onchange="addrListUpdate('${id}',${i},'phone',this.value)"></div>
     <button type="button" class="btn btn-sm" style="margin:0" onclick="addrListRemove('${id}',${i})"><i class="ti ti-x"></i></button>
@@ -259,7 +259,7 @@ function ncCompanyFieldsHtml(){
     <div class="field-row"><div class="field" style="margin:0"><label>Facility</label><input type="text" id="nc-facility" placeholder="e.g. Main Campus"></div><div class="field" style="margin:0"><label>Contact title</label><input type="text" id="nc-contacttitle" placeholder="e.g. Facilities Manager"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Contact phone <span class="optional-tag">for billing</span></label><input type="tel" id="nc-contactphone" placeholder="(732) 555-0000"></div><div class="field" style="margin:0"><label>Meeting frequency</label><select id="nc-freq">${MEETING_FREQUENCIES.map(f=>`<option value="${f.months}" ${f.months===12?'selected':''}>${f.label}</option>`).join('')}</select></div></div>`;
   }
-  return `<div class="field"><label>Company / landlord contact name</label><input type="text" id="nc-contact" placeholder="e.g. Okafor Properties (David)"></div>
+  return `<div class="field"><label>Company / landlord contact name</label><input type="text" id="nc-contact" onblur="this.value=capName(this.value)" placeholder="e.g. Okafor Properties (David)"></div>
     <div class="field"><label>Contact phone <span class="optional-tag">for billing</span></label><input type="tel" id="nc-contactphone" placeholder="(732) 555-0000"></div>`;
 }
 function openNewCustomer(){
@@ -269,11 +269,11 @@ function openNewCustomer(){
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="nc-iscompany"><label for="nc-iscompany">This is a company / landlord account</label></div>
     <div id="nc-company-fields">${ncCompanyFieldsHtml()}</div>
     <div class="section-title" style="margin-top:8px">Customer</div>
-    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" id="nc-first" placeholder="Jane"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" id="nc-last" placeholder="Smith"></div></div>
+    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" id="nc-first" onblur="this.value=capName(this.value)" placeholder="Jane"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" id="nc-last" onblur="this.value=capName(this.value)" placeholder="Smith"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Phone number</label><input type="tel" id="nc-phone" placeholder="(732) 555-0000"></div><div class="field" style="margin:0"><label>Second phone <span class="optional-tag">optional</span></label><input type="tel" id="nc-phone2" placeholder="(732) 555-0001"><input type="text" id="nc-phone2-label" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="nc-whatsapp"><label for="nc-whatsapp">Customer has WhatsApp</label></div>
     <div class="field"><label>Email</label><input type="email" id="nc-email" placeholder="jane@email.com"></div>
-    <div class="field addr-wrap"><label>Address <span class="optional-tag">populates from Google Maps</span></label><input type="text" id="nc-addr" placeholder="123 Main St, City, NJ" autocomplete="off" oninput="addrInput(this.value)" onblur="setTimeout(hideAddrSug,200)"><div id="addr-suggestions" class="addr-suggestions" style="display:none"></div></div>
+    <div class="field addr-wrap"><label>Address <span class="optional-tag">start typing for Google suggestions</span></label><input type="text" id="nc-addr" placeholder="123 Main St, City, NJ" autocomplete="off" oninput="addrAc(this)" onblur="addrAcBlur()"></div>
     <div class="field"><label>Additional addresses <span class="optional-tag">optional</span></label>${addrListMount('nc-addrlist',[])}</div>
     <div class="field"><label>Lead source(s) <span class="optional-tag">how did they hear about us \u2014 pick one or more</span></label>${msMount('nc-ls',[])}</div>
     <!-- Service requested removed: customers no longer store requested services -->
@@ -282,68 +282,87 @@ function openNewCustomer(){
   </div>
   <div class="sheet-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveNewCustomerAndLog(this)"><i class="ti ti-notes"></i> Save & log call</button><button class="btn" onclick="saveNewCustomerAndBook(this)"><i class="ti ti-calendar-plus"></i> Save & book</button><button class="btn btn-primary" onclick="saveNewCustomer(this)"><i class="ti ti-user-plus"></i> Save customer</button></div>`);
 }
-let googleMapsLoadPromise=null,googleAutocompleteService=null,addrSearchTimer=null,addrSearchSeq=0;
-function addrEsc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function addrAttr(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
-async function loadGooglePlaces(){
-  if(googleAutocompleteService)return googleAutocompleteService;
+/* ---------- Google address autocomplete (Places API New) ----------
+   Any address input calls addrAc(this) on input and addrAcBlur() on blur.
+   Picking a suggestion fills the input and fires its 'change' event, so the
+   field's normal save handler runs. Needs a Google Maps API key in Settings. */
+let googleMapsLoadPromise=null;
+const ADDR_AC={input:null,timer:null,seq:0,token:null,items:[]};
+function loadGooglePlaces(){
   if(googleMapsLoadPromise)return googleMapsLoadPromise;
+  const key=(SETTINGS.googleMapsApiKey||'').trim();
+  if(!key)return Promise.resolve(null);
   googleMapsLoadPromise=(async function(){
-    if(window.google&&google.maps&&google.maps.places){
-      googleAutocompleteService=new google.maps.places.AutocompleteService();
-      return googleAutocompleteService;
+    if(!(window.google&&google.maps&&google.maps.importLibrary)){
+      await new Promise((resolve,reject)=>{
+        window.__crmGoogleMapsReady=resolve;
+        const s=document.createElement('script');
+        s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&callback=__crmGoogleMapsReady`;
+        s.async=true;s.onerror=()=>reject(new Error('Google Maps script failed to load'));
+        document.head.appendChild(s);
+      });
     }
-    const cfg={apiKey:SETTINGS.googleMapsApiKey||''};
-    if(!cfg.apiKey)return null;
-    await new Promise((resolve,reject)=>{
-      window.__crmGoogleMapsReady=resolve;
-      const s=document.createElement('script');
-      s.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.apiKey)}&libraries=places&callback=__crmGoogleMapsReady`;
-      s.async=true;s.defer=true;s.onerror=reject;document.head.appendChild(s);
-    });
-    googleAutocompleteService=new google.maps.places.AutocompleteService();
-    return googleAutocompleteService;
-  })().catch(err=>{console.error('loadGooglePlaces error',err);return null;});
+    return await google.maps.importLibrary('places');
+  })().catch(err=>{console.error('loadGooglePlaces error',err);googleMapsLoadPromise=null;return null;});
   return googleMapsLoadPromise;
 }
-function renderLocalAddrSuggestions(val,box){
-  const filtered=FAKE_ADDRESSES.filter(a=>a.main.toLowerCase().includes(val.toLowerCase())||a.sub.toLowerCase().includes(val.toLowerCase()));
-  if(!filtered.length){box.style.display='none';return;}
-  box.style.display='block';
-  box.innerHTML=filtered.map(a=>`<div class="addr-suggestion" onmousedown="selectAddr('${addrAttr(a.main+', '+a.sub)}')"><div class="main-text">${addrEsc(a.main)}</div><div class="sub-text">${addrEsc(a.sub)}</div></div>`).join('');
+function addrAcBox(){
+  let box=document.getElementById('addr-ac-pop');
+  if(!box){box=document.createElement('div');box.id='addr-ac-pop';box.className='addr-suggestions addr-ac-pop';box.style.display='none';document.body.appendChild(box);
+    // close when anything scrolls (the popup is positioned to the input)
+    document.addEventListener('scroll',e=>{if(!box.contains(e.target))hideAddrSug();},true);}
+  return box;
 }
-function addrInput(val){
-  const box=document.getElementById('addr-suggestions');if(!box)return;
-  clearTimeout(addrSearchTimer);
-  if(val.length<3){box.style.display='none';return;}
-  box.style.display='block';
-  box.innerHTML='<div class="addr-suggestion"><div class="main-text">Searching addresses...</div></div>';
-  const seq=++addrSearchSeq;
-  addrSearchTimer=setTimeout(async()=>{
-    const svc=await loadGooglePlaces();
-    if(seq!==addrSearchSeq)return;
-    if(!svc){renderLocalAddrSuggestions(val,box);return;}
-    svc.getPlacePredictions({input:val,types:['address'],componentRestrictions:{country:'us'}},(predictions,status)=>{
-      if(seq!==addrSearchSeq)return;
-      const ok=window.google&&google.maps&&status===google.maps.places.PlacesServiceStatus.OK;
-      if(!ok||!predictions||!predictions.length){box.style.display='none';return;}
-      box.style.display='block';
-      box.innerHTML=predictions.slice(0,6).map(p=>{
-        const main=(p.structured_formatting&&p.structured_formatting.main_text)||p.description;
-        const sub=(p.structured_formatting&&p.structured_formatting.secondary_text)||'';
-        return `<div class="addr-suggestion" onmousedown="selectAddr('${addrAttr(p.description)}')"><div class="main-text">${addrEsc(main)}</div>${sub?`<div class="sub-text">${addrEsc(sub)}</div>`:''}</div>`;
-      }).join('');
-    });
+function addrAcPlace(box,inp){const r=inp.getBoundingClientRect();box.style.left=r.left+'px';box.style.top=(r.bottom+4)+'px';box.style.width=r.width+'px';}
+function addrAcShow(inp,html){const box=addrAcBox();box.innerHTML=html;addrAcPlace(box,inp);box.style.display='block';}
+function hideAddrSug(){const box=document.getElementById('addr-ac-pop');if(box)box.style.display='none';}
+function addrAcBlur(){setTimeout(hideAddrSug,200);}
+function addrAc(inp){
+  ADDR_AC.input=inp;
+  clearTimeout(ADDR_AC.timer);
+  const val=inp.value.trim();
+  if(val.length<3){hideAddrSug();return;}
+  if(!(SETTINGS.googleMapsApiKey||'').trim()){
+    addrAcShow(inp,`<div class="addr-suggestion"><div class="sub-text">${isOwner()?'Add a Google Maps API key in Settings to get address suggestions.':'Address suggestions aren’t set up yet — ask the owner.'}</div></div>`);
+    return;
+  }
+  const seq=++ADDR_AC.seq;
+  ADDR_AC.timer=setTimeout(async()=>{
+    const places=await loadGooglePlaces();
+    if(seq!==ADDR_AC.seq)return;
+    if(!places){addrAcShow(inp,'<div class="addr-suggestion"><div class="sub-text">Couldn’t load Google address lookup — check the API key in Settings.</div></div>');return;}
+    try{
+      if(!ADDR_AC.token)ADDR_AC.token=new places.AutocompleteSessionToken();
+      const req={input:val,sessionToken:ADDR_AC.token,includedRegionCodes:['us'],includedPrimaryTypes:['street_address','premise','subpremise','route']};
+      if(activeLoc==='nj')req.locationBias={center:{lat:40.22,lng:-74.28},radius:50000};
+      const {suggestions}=await places.AutocompleteSuggestion.fetchAutocompleteSuggestions(req);
+      if(seq!==ADDR_AC.seq)return;
+      ADDR_AC.items=(suggestions||[]).map(s=>s.placePrediction).filter(Boolean).slice(0,6);
+      if(!ADDR_AC.items.length){hideAddrSug();return;}
+      addrAcShow(inp,ADDR_AC.items.map((p,i)=>{
+        const main=(p.mainText&&p.mainText.text)||p.text.text;
+        const sub=(p.secondaryText&&p.secondaryText.text)||'';
+        return `<div class="addr-suggestion" onmousedown="event.preventDefault();addrAcPick(${i})"><div class="main-text">${esc(main)}</div>${sub?`<div class="sub-text">${esc(sub)}</div>`:''}</div>`;
+      }).join(''));
+    }catch(err){
+      console.error('address autocomplete error',err);
+      if(seq===ADDR_AC.seq)addrAcShow(inp,`<div class="addr-suggestion"><div class="sub-text">Google address lookup failed: ${esc(err.message||err)}</div></div>`);
+    }
   },220);
 }
-function selectAddr(val){const inp=document.getElementById('nc-addr');if(inp)inp.value=val;hideAddrSug();}
-function hideAddrSug(){const box=document.getElementById('addr-suggestions');if(box)box.style.display='none';}
+function addrAcPick(i){
+  const p=ADDR_AC.items[i],inp=ADDR_AC.input;if(!p||!inp)return;
+  inp.value=(p.text&&p.text.text||'').replace(/, USA$/,'');
+  ADDR_AC.token=null; // a pick ends the Google billing session
+  hideAddrSug();
+  inp.dispatchEvent(new Event('change',{bubbles:true}));
+}
 function readNewCustomerForm(){
-  const firstName=document.getElementById('nc-first').value.trim();
-  const lastName=document.getElementById('nc-last').value.trim();
+  const firstName=capName(document.getElementById('nc-first').value.trim());
+  const lastName=capName(document.getElementById('nc-last').value.trim());
   const isCompany=document.getElementById('nc-iscompany').checked;
   const isMw=activeLoc==='mw';
-  const contactName=isMw?'':document.getElementById('nc-contact').value.trim();
+  const contactName=isMw?'':capName(document.getElementById('nc-contact').value.trim());
   const corporateName=isMw?document.getElementById('nc-corpname').value.trim():'';
   const leadSources=msGet('nc-ls');
   const payload={
@@ -434,7 +453,7 @@ function custCompanyFieldsHtml(c){
     <div class="field-row"><div class="field" style="margin:0"><label>Facility</label><input type="text" value="${tEsc(c.facility||'')}" onchange="updateCust(${c.id},'facility',this.value)"></div><div class="field" style="margin:0"><label>Contact title</label><input type="text" value="${tEsc(c.contactTitle||'')}" onchange="updateCust(${c.id},'contactTitle',this.value)"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${v(c.contactPhone)}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div><div class="field" style="margin:0"><label>Meeting frequency</label><select onchange="updateCust(${c.id},'nextServiceMonths',this.value)">${MEETING_FREQUENCIES.map(f=>`<option value="${f.months}" ${(c.nextServiceMonths||12)===f.months?'selected':''}>${f.label}</option>`).join('')}</select></div></div>`;
   }
-  return `<div class="section-title">Company / landlord</div><div class="field-row"><div class="field" style="margin:0"><label>Contact name</label><input type="text" value="${v(c.contactName)}" onchange="updateCust(${c.id},'contactName',this.value)"></div><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${v(c.contactPhone)}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div></div>`;
+  return `<div class="section-title">Company / landlord</div><div class="field-row"><div class="field" style="margin:0"><label>Contact name</label><input type="text" value="${v(c.contactName)}" onchange="updateCust(${c.id},'contactName',this.value=capName(this.value))"></div><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${v(c.contactPhone)}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div></div>`;
 }
 function openCustomer(id){
   const c=customers.find(x=>x.id===id);if(!c)return;
@@ -452,11 +471,11 @@ function openCustomer(id){
     </div>
     ${custCompanyFieldsHtml(c)}
     <div class="section-title" ${c.isCompany?'style="margin-top:16px"':''}>Customer details</div>
-    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" value="${esc(c.firstName)}" onchange="updateCust(${c.id},'firstName',this.value)"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" value="${esc(c.lastName)}" onchange="updateCust(${c.id},'lastName',this.value)"></div></div>
+    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" value="${esc(c.firstName)}" onchange="updateCust(${c.id},'firstName',this.value=capName(this.value))"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" value="${esc(c.lastName)}" onchange="updateCust(${c.id},'lastName',this.value=capName(this.value))"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="tel" value="${esc(c.phone)}" onchange="updateCust(${c.id},'phone',this.value)"></div><div class="field" style="margin:0"><label>Second phone</label><input type="tel" value="${esc(c.phone2)}" onchange="updateCust(${c.id},'phone2',this.value)" placeholder="\u2014"><input type="text" value="${tEsc(c.phone2Label||'')}" onchange="updateCust(${c.id},'phone2Label',this.value)" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="cust-whatsapp-${c.id}" ${c.hasWhatsapp?'checked':''} onchange="updateCust(${c.id},'hasWhatsapp',this.checked)"><label for="cust-whatsapp-${c.id}">Customer has WhatsApp</label></div>
     <div class="field"><label>Email</label><input type="email" value="${esc(c.email)}" onchange="updateCust(${c.id},'email',this.value.trim())"></div>
-    <div class="field"><label>Address</label><input type="text" value="${esc(c.address)}" onchange="updateCust(${c.id},'address',this.value)"></div>
+    <div class="field"><label>Address</label><input type="text" value="${esc(c.address)}" autocomplete="off" oninput="addrAc(this)" onblur="addrAcBlur()" onchange="updateCust(${c.id},'address',this.value)"></div>
     <div class="field"><label>Additional addresses <span class="optional-tag">optional</span></label>${addrListMount('custaddr'+c.id,c.additionalAddresses||[],c.id)}</div>
     <div class="field"><label>Lead source(s) <span class="optional-tag">how did they hear about us</span></label>${msMount('custls'+c.id,c.leadSources||[],c.id)}</div>
     <div class="field"><label>Notes</label><textarea onchange="updateCust(${c.id},'notes',this.value)">${esc(c.notes)}</textarea></div>
@@ -487,11 +506,19 @@ function updateCust(id,field,val){
   (async function(){
     const c=customers.find(x=>x.id===id);
     if(!c)return;
+    if(CAP_NAME_FIELDS.includes(field))val=capName(val);
     c[field]=val;
     const payload={};
     payload[field]=val;
     try{
       await dbUpdate('customers',id,payload);
+      // keep the customer name stored on their jobs in step with the record
+      if(CAP_NAME_FIELDS.includes(field)){
+        const nm=nameOf(c);
+        const {error}=await supabaseBrowser.from('jobs').update({customer_name:nm}).eq('customer_id',id);
+        if(error)throw error;
+        jobs.forEach(j=>{if(j.customerId===id)j.customerName=nm;});
+      }
     }catch(err){console.error('updateCust error',err);toast('Error saving');}
   })();
 }

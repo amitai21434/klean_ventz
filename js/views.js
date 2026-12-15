@@ -413,7 +413,7 @@ function renderSettings(){
       <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="text" id="set-phone" value="${esc(SETTINGS.phone)}"></div><div class="field" style="margin:0"><label>Website</label><input type="text" id="set-website" value="${esc(SETTINGS.website)}"></div></div>
       <div class="field"><label>Email</label><input type="email" id="set-email" value="${esc(SETTINGS.email)}" placeholder="your@email.com"></div>
       <div class="field"><label>Google review link</label><input type="url" id="set-review" value="${esc(SETTINGS.googleReviewUrl)}"></div>
-      <div class="field"><label>Google Maps API key <span class="optional-tag">for address autocomplete</span></label><input type="text" id="set-mapskey" value="${esc(SETTINGS.googleMapsApiKey||'')}" placeholder="AIza…" autocomplete="off"></div>
+      <div class="field"><label>Google Maps API key <span class="optional-tag">for address autocomplete</span></label><input type="text" id="set-mapskey" value="${esc(SETTINGS.googleMapsApiKey||'')}" placeholder="AIza…" autocomplete="off"><p class="hint" style="margin-top:6px">From Google Cloud: enable <strong>Maps JavaScript API</strong> and <strong>Places API (New)</strong>, and restrict the key to this site’s address.</p></div>
       <button class="btn btn-primary" onclick="saveSettings(this)"><i class="ti ti-check"></i> Save changes</button>
       ${renderPasswordSettings()}
       ${typeof isOwner==='function'&&isOwner()?renderUserAdmin():''}

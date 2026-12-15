@@ -135,13 +135,6 @@ Crestwood Village 2
 Lakewood Weekly
 Crestwood Village 3`.split('\n');
 
-const FAKE_ADDRESSES=[
-  {main:'24 Maple Drive',sub:'Manalapan, NJ 07726'},
-  {main:'24 Maple Street',sub:'Marlboro, NJ 07746'},
-  {main:'24 Maple Avenue',sub:'Freehold, NJ 07728'},
-  {main:'24 Maple Court',sub:'Howell, NJ 07731'},
-  {main:'244 Maple Boulevard',sub:'Old Bridge, NJ 08857'},
-];
 
 /* dates are 'YYYY-MM-DD' strings in the business's LOCAL time (not UTC — UTC rolls over to tomorrow in the NJ evening) */
 function localKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
@@ -154,6 +147,9 @@ function daysBetween(a,b){return Math.round((parseKey(a)-parseKey(b))/86400000);
 /* HTML escaping: esc() for text and attribute values, jsq() for a value placed in a '...' JS string inside an onclick="..." attribute */
 function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function jsq(v){return esc(String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,'\\n'));}
+/* first letter of each word (after a space or hyphen) uppercase, rest untouched: 'mcDonald' -> 'McDonald'. The database applies the same rule on save. */
+function capName(v){return String(v??'').replace(/(^|[\s-])(\S)/g,(m,a,b)=>a+b.toUpperCase());}
+const CAP_NAME_FIELDS=['firstName','lastName','contactName'];
 function isPaidJob(j){return !!(j&&j.payment&&!j.payment.includes('Invoice'));}
 function workerLabel(u){return (u&&(u.name||u.email))||'';}
 /* auto 'Next service due' reminders (created by older versions) duplicate the service-due logic and hide its 1-week heads-up */
