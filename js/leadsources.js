@@ -8,8 +8,8 @@ let lsState={mode:'all',ym:'',year:'',metric:'jobs',sel:null};
 
 function lsCompleted(){return jobs.filter(j=>j.status==='completed');}
 function lsSourcesOf(j){const c=customers.find(x=>x.id===j.customerId);return (c&&c.leadSources&&c.leadSources.length)?c.leadSources:['Unspecified'];}
-function lsEsc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function lsAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");}
+function lsEsc(s){return esc(s);}
+function lsAttr(s){return jsq(s);}
 function lsAvailable(){
   const yms=[...new Set(lsCompleted().map(j=>j.date.slice(0,7)))].sort();
   const years=[...new Set(yms.map(x=>x.slice(0,4)))].sort();
@@ -165,7 +165,7 @@ function lsDetailCard(groups,totJobs,totRev){
     <div class="table-wrap" style="max-height:300px;overflow-y:auto"><table class="data"><thead><tr><th>Date</th><th>Customer</th><th>Services</th><th>Total</th></tr></thead><tbody>
     ${sorted.map(j=>`<tr class="row-link" onclick="openJob(${j.id})">
       <td class="td-primary cell-mono" data-label="Date">${fmtDate(j.date)}</td>
-      <td data-label="Customer"><span class="cell-strong">${j.customerName}</span></td>
+      <td data-label="Customer"><span class="cell-strong">${esc(j.customerName)}</span></td>
       <td data-label="Services"><span class="cell-sub truncate">${j.services.map(svcName).join(', ')}</span></td>
       <td data-label="Total" class="cell-mono cell-strong">${money(j.total)}</td>
     </tr>`).join('')}
