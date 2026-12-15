@@ -1,5 +1,5 @@
 ﻿﻿/* ============================================================
-   VIEWS ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â render functions + router
+   VIEWS — render functions + router
    ============================================================ */
 function showView(v){
   if(typeof canView==='function'&&!canView(v)){toast('Owner access only');v='dashboard';}
@@ -76,11 +76,11 @@ function renderDashboard(){
   <div class="grid2">
     <div class="card">
       <div class="eyebrow" style="margin-bottom:12px"><i class="ti ti-calendar-event"></i> Today\u2019s jobs</div>
-      ${todayJobs.length?todayJobs.map(j=>`<div class="list-row row-link" onclick="openJob(${j.id})" style="cursor:pointer"><div style="min-width:0"><div class="lr-title">${j.customerName}</div><div class="lr-sub">${fmtTime(j.time)} \u00b7 ${svcName(j.services[0])}</div></div><span class="badge ${statusBadge(j.status)}">${j.status}</span></div>`).join(''):'<p class="hint">No jobs scheduled today.</p>'}
+      ${todayJobs.length?todayJobs.map(j=>`<div class="list-row row-link" onclick="openJob(${j.id})" style="cursor:pointer"><div style="min-width:0"><div class="lr-title">${esc(j.customerName)}</div><div class="lr-sub">${fmtTime(j.time)} \u00b7 ${esc(svcName(j.services[0]))}</div></div><span class="badge ${statusBadge(j.status)}">${j.status}</span></div>`).join(''):'<p class="hint">No jobs scheduled today.</p>'}
     </div>
     <div class="card">
       <div class="eyebrow" style="margin-bottom:12px"><i class="ti ti-clock"></i> Coming up \u00b7 next 30 days</div>
-      ${upcoming.length?upcoming.map(t=>`<div class="list-row"><div style="min-width:0"><div class="lr-title">${nameOf(t.customer)}</div><div class="lr-sub">${t.kind==='service'?'Service due':t.reason||'Callback'}</div></div><span class="cell-mono" style="color:var(--ink-500)">${fmtDate(t.date)}</span></div>`).join(''):'<p class="hint">Nothing coming up in the next 30 days.</p>'}
+      ${upcoming.length?upcoming.map(t=>`<div class="list-row"><div style="min-width:0"><div class="lr-title">${esc(nameOf(t.customer))}</div><div class="lr-sub">${t.kind==='service'?'Service due':esc(t.reason||'Callback')}</div></div><span class="cell-mono" style="color:var(--ink-500)">${fmtDate(t.date)}</span></div>`).join(''):'<p class="hint">Nothing coming up in the next 30 days.</p>'}
     </div>
   </div>`;
 }
@@ -89,16 +89,16 @@ function taskRow(t){
   const c=t.customer,today=dOff(0);
   let badge,badgeClass;
   if(t.kind==='service'){
-    const days=Math.round((new Date(today)-new Date(c.nextDue))/86400000);
+    const days=daysBetween(today,c.nextDue);
     if(c.nextDue<today){badge='Overdue '+days+'d';badgeClass='badge-red';}
     else if(c.nextDue===today){badge='Due today';badgeClass='badge-amber';}
     else{badge='Due in '+Math.abs(days)+'d';badgeClass='badge-amber';}
-  } else {badge=t.reason;badgeClass='badge-ink';}
-  const phoneDigits=c.phone.replace(/[^0-9]/g,'');
-  const sub=t.kind==='service'?`${c.phone} \u00b7 Last cleaned ${fmtDate(c.lastService)}`:`${c.phone} \u00b7 ${t.reason}`;
+  } else {badge=esc(t.reason);badgeClass='badge-ink';}
+  const phoneDigits=(c.phone||'').replace(/[^0-9]/g,'');
+  const sub=t.kind==='service'?`${esc(c.phone)} \u00b7 Last cleaned ${fmtDate(c.lastService)}`:`${esc(c.phone)} \u00b7 ${esc(t.reason)}`;
   return `<div class="task-row">
     <div class="avatar" onclick="openCustomer(${c.id})" style="cursor:pointer">${initials(c)}</div>
-    <div class="task-main" onclick="openCustomer(${c.id})"><div class="task-name">${nameOf(c)}${c.isCompany&&c.contactName?' <span style="color:var(--ink-400);font-weight:500">\u00b7 '+c.contactName+'</span>':''}</div><div class="task-sub">${sub}</div></div>
+    <div class="task-main" onclick="openCustomer(${c.id})"><div class="task-name">${esc(nameOf(c))}${c.isCompany&&c.contactName?' <span style="color:var(--ink-400);font-weight:500">\u00b7 '+esc(c.contactName)+'</span>':''}</div><div class="task-sub">${sub}</div></div>
     <span class="badge ${badgeClass}">${badge}</span>
     <div class="task-actions">
       <a class="btn btn-sm" href="tel:${phoneDigits}"><i class="ti ti-phone"></i> Call</a>
@@ -122,31 +122,31 @@ function exportCustomersCsv(){
 function custRow(c){
   const today=dOff(0);
   const ls=c.leadSources||[];
-  const s=(nameOf(c)+' '+c.phone+' '+(c.contactName||'')+' '+ls.join(' ')).toLowerCase();
+  const s=esc(nameOf(c)+' '+(c.phone||'')+' '+(c.contactName||'')+' '+ls.join(' ')).toLowerCase();
   const overdue=c.nextDue&&c.nextDue<today;
   return `<tr class="row-link" data-s="${s}" onclick="openCustomer(${c.id})">
-    <td class="td-primary" data-label="Name"><div style="display:flex;align-items:center;gap:11px"><div class="avatar sm">${initials(c)}</div><div style="min-width:0"><div class="cell-strong">${nameOf(c)}</div><div class="cell-sub truncate">${c.email}</div></div></div></td>
+    <td class="td-primary" data-label="Name"><div style="display:flex;align-items:center;gap:11px"><div class="avatar sm">${initials(c)}</div><div style="min-width:0"><div class="cell-strong">${esc(nameOf(c))}</div><div class="cell-sub truncate">${esc(c.email)}</div></div></div></td>
     <td data-label="Account">${c.isCompany?'<span class="badge badge-ink"><i class="ti ti-building"></i> Company</span>':'<span class="cell-sub">Individual</span>'}</td>
-    <td data-label="Phone" class="cell-mono">${c.phone}</td>
-    <td data-label="Address"><span class="cell-sub truncate">${c.address}</span></td>
+    <td data-label="Phone" class="cell-mono">${esc(c.phone)}</td>
+    <td data-label="Address"><span class="cell-sub truncate">${esc(c.address)}</span></td>
     <td data-label="Next due">${c.nextDue?`<span class="cell-mono" style="${overdue?'color:var(--red);font-weight:600':''}">${fmtDate(c.nextDue)}</span>`:'<span class="cell-sub">\u2014</span>'}</td>
     <td data-label="Lead source">${ls.length?`<span class="badge badge-ink">${lsEsc(ls[0])}</span>${ls.length>1?` <span class="cell-sub">+${ls.length-1}</span>`:''}`:'<span class="cell-sub">\u2014</span>'}</td>
     <td data-label="" style="text-align:right"><button class="btn btn-sm" onclick="event.stopPropagation();openScheduleJobForCustomer(${c.id})"><i class="ti ti-calendar-plus"></i> Book</button></td>
   </tr>`;
 }
-function filterCustomerRows(v){const q=v.toLowerCase();document.querySelectorAll('#cust-tbody tr').forEach(tr=>{tr.style.display=tr.getAttribute('data-s').includes(q)?'':'none';});}
+function filterCustomerRows(v){const q=v.toLowerCase();document.querySelectorAll('#cust-tbody tr').forEach(tr=>{tr.style.display=(tr.getAttribute('data-s')||'').includes(q)?'':'none';});}
 
 /* ---------------------------------------------------------- JOBS */
 function renderJobs(){
   const sorted=[...jobs].sort((a,b)=>a.date>b.date?-1:(a.date<b.date?1:(a.time>b.time?-1:1)));
   return `<div class="card" style="padding:14px 16px;margin-bottom:14px;display:flex;justify-content:flex-end"><button class="btn btn-sm" onclick="exportJobsCsv()"><i class="ti ti-download"></i> Export CSV</button></div>
   <div class="card flush"><div class="table-wrap"><table class="data"><thead><tr><th>Customer</th><th>Date</th><th>Services</th><th>Status</th><th>Total</th><th></th></tr></thead><tbody>${sorted.map(j=>`<tr class="row-link" onclick="openJob(${j.id})">
-    <td class="td-primary" data-label="Customer"><div class="cell-strong">${j.customerName}</div></td>
+    <td class="td-primary" data-label="Customer"><div class="cell-strong">${esc(j.customerName)}</div></td>
     <td data-label="Date" class="cell-mono">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</td>
-    <td data-label="Services"><span class="cell-sub truncate">${j.services.map(svcName).join(', ')}</span></td>
+    <td data-label="Services"><span class="cell-sub truncate">${esc(j.services.map(svcName).join(', '))}</span></td>
     <td data-label="Status"><span class="badge ${statusBadge(j.status)}">${j.status}</span>${j.payment&&j.payment.toLowerCase().includes('check')?`<span style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;background:${j.checkDeposited?'var(--green-bg)':'var(--amber-bg)'};color:${j.checkDeposited?'var(--green)':'var(--amber)'};border:1px solid ${j.checkDeposited?'var(--green-line)':'var(--amber-line)'}"><i class="ti ti-${j.checkDeposited?'circle-check':'clock-hour-3'}" style="font-size:11px"></i> ${j.checkDeposited?'Deposited':'Deposit pending'}</span>`:''}</td>
     <td data-label="Total" class="cell-mono">${j.total?money(j.total):'\u2014'}</td>
-    <td data-label="" style="text-align:right">${j.status==='scheduled'?`<button class="btn btn-sm btn-success" onclick="event.stopPropagation();openCompleteJob(${j.id})"><i class="ti ti-check"></i> Complete</button>`:`<button class="btn btn-sm" onclick="event.stopPropagation();openInvoice(${j.id})"><i class="ti ti-file-text"></i> ${j.payment&&j.payment!=='Invoice'?'Receipt':'Invoice'}</button>`}</td>
+    <td data-label="" style="text-align:right">${j.status==='scheduled'?`<button class="btn btn-sm btn-success" onclick="event.stopPropagation();openCompleteJob(${j.id})"><i class="ti ti-check"></i> Complete</button>`:`<button class="btn btn-sm" onclick="event.stopPropagation();openInvoice(${j.id})"><i class="ti ti-file-text"></i> ${isPaidJob(j)?'Receipt':'Invoice'}</button>`}</td>
   </tr>`).join('')}</tbody></table></div></div>`;
 }
 function exportJobsCsv(){
@@ -197,7 +197,7 @@ function renderDaySchedule(){
   let grid='';
   for(let h=H0;h<=H1;h++){const top=(h-H0)*HH;const label=(h%12===0?12:h%12)+(h<12?' AM':' PM');grid+=`<div style="position:absolute;top:${top}px;left:0;right:0;height:0;border-top:1px solid var(--line)"></div><div class="cell-mono" style="position:absolute;top:${top-7}px;left:0;width:${GUT-10}px;text-align:right;font-size:10px;color:var(--ink-400)">${label}</div>`;}
   let blocks='';
-  evs.forEach(e=>{const j=e.job;const c=customers.find(x=>x.id===j.customerId)||{};const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-5;const leftCalc=`calc(${GUT}px + (100% - ${GUT}px) * ${e.col/e.cols})`;const widthCalc=`calc((100% - ${GUT}px) * ${1/e.cols} - 6px)`;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="openJob(${j.id})" style="top:${top}px;left:${leftCalc};width:${widthCalc};height:${height}px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}\u2013${fmtTime(minsToHHMM(e.end))} \u00b7 ${j.status}</div><div class="cal-event-name">${j.customerName}</div><div class="cal-event-meta"><i class="ti ti-map-pin"></i> ${addressLink(c.address)}</div><div class="cal-event-meta">${j.services.map(svcName).join(', ')}</div></div>`;});
+  evs.forEach(e=>{const j=e.job;const c=customers.find(x=>x.id===j.customerId)||{};const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-5;const leftCalc=`calc(${GUT}px + (100% - ${GUT}px) * ${e.col/e.cols})`;const widthCalc=`calc((100% - ${GUT}px) * ${1/e.cols} - 6px)`;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="openJob(${j.id})" style="top:${top}px;left:${leftCalc};width:${widthCalc};height:${height}px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}\u2013${fmtTime(minsToHHMM(e.end))} \u00b7 ${j.status}</div><div class="cal-event-name">${esc(j.customerName)}</div><div class="cal-event-meta"><i class="ti ti-map-pin"></i> ${addressLink(c.address)}</div><div class="cal-event-meta">${esc(j.services.map(svcName).join(', '))}</div></div>`;});
   const totalH=(H1-H0)*HH+12;
   const dp=key.split('-');const dObj=new Date(+dp[0],+dp[1]-1,+dp[2]);const dayName=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dObj.getDay()];
   const isToday=key===dOff(0);
@@ -218,15 +218,15 @@ function renderWeek(){
   for(let h=H0;h<=H1;h++){const top=(h-H0)*HH;const label=(h%12===0?12:h%12)+(h<12?'a':'p');grid+=`<div style="position:absolute;top:${top}px;left:0;width:${totalW}px;border-top:1px solid var(--line)"></div><div class="cell-mono" style="position:absolute;top:${top-6}px;left:0;width:${GUT-6}px;text-align:right;font-size:9px;color:var(--ink-400)">${label}</div>`;}
   let seps='';for(let i=0;i<7;i++){const left=GUT+i*COLW;seps+=`<div style="position:absolute;top:0;bottom:0;left:${left}px;border-left:1px solid var(--line)"></div>`;}
   let blocks='';
-  days.forEach((k,di)=>{const evs=dayEvs[di];evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-3;const cw=COLW/e.cols;const left=GUT+di*COLW+e.col*cw+1;const w=cw-3;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="openJob(${j.id})" style="top:${top}px;left:${left}px;width:${w}px;height:${height}px;padding:3px 6px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}</div><div class="cal-event-name" style="font-size:11px">${j.customerName}</div></div>`;});});
+  days.forEach((k,di)=>{const evs=dayEvs[di];evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-3;const cw=COLW/e.cols;const left=GUT+di*COLW+e.col*cw+1;const w=cw-3;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="openJob(${j.id})" style="top:${top}px;left:${left}px;width:${w}px;height:${height}px;padding:3px 6px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}</div><div class="cal-event-name" style="font-size:11px">${esc(j.customerName)}</div></div>`;});});
   return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavWeek(-1)"><i class="ti ti-chevron-left"></i></button><h3 style="font-size:15px;font-weight:700;letter-spacing:-.01em">${fmtDate(start)} \u2013 ${fmtDate(addDays(start,6))}</h3><button class="btn btn-sm btn-icon" onclick="calNavWeek(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('week')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="min-width:${totalW}px">${header}<div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${seps}${blocks}</div></div></div><p class="hint" style="margin-top:10px;text-align:center">Tap a day to open its full schedule \u00b7 scroll sideways for the whole week.</p></div>`;
 }
 
 /* ---------------------------------------------------------- FINANCIALS */
 let finPeriod='month';
 function setFinPeriod(p){finPeriod=p;document.getElementById('content').innerHTML=renderFinancials();}
-function weekKey(ds){const d=new Date(ds);const oneJan=new Date(d.getFullYear(),0,1);const days=Math.floor((d-oneJan)/86400000);const wk=Math.ceil((days+oneJan.getDay()+1)/7);return d.getFullYear()+'-W'+String(wk).padStart(2,'0');}
-function periodKey(ds,p){const d=new Date(ds);if(p==='week')return weekKey(ds);if(p==='month')return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(p==='year')return ''+d.getFullYear();return 'all';}
+function weekKey(ds){const d=parseKey(ds);const oneJan=new Date(d.getFullYear(),0,1);const days=Math.floor((d-oneJan)/86400000);const wk=Math.ceil((days+oneJan.getDay()+1)/7);return d.getFullYear()+'-W'+String(wk).padStart(2,'0');}
+function periodKey(ds,p){const d=parseKey(ds);if(p==='week')return weekKey(ds);if(p==='month')return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(p==='year')return ''+d.getFullYear();return 'all';}
 function periodLabel(key,p){if(p==='all')return 'All time';if(p==='year')return key;if(p==='month'){const a=key.split('-');const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return mo[parseInt(a[1])-1]+' '+a[0];}if(p==='week'){const a=key.split('-W');return 'Week '+a[1]+', '+a[0];}return key;}
 function renderFinancials(){
   const completed=jobs.filter(j=>j.status==='completed');
@@ -241,7 +241,7 @@ function renderFinancials(){
     const gross=arr.reduce((s,j)=>s+(j.total||0),0);
     const cost=arr.reduce((s,j)=>s+jobCost(j),0);
     const wRates=SETTINGS.workerRates||{};
-    const labor=arr.reduce((s,j)=>{const w=(CRM_USERS||[]).find(u=>(u.name||u.email)===j.techName);if(!w)return s;const p=workerPayFor(j,wRates[w.id]);return s+(p||0);},0);
+    const labor=arr.reduce((s,j)=>{const w=(CRM_USERS||[]).find(u=>workerLabel(u)===j.techName);if(!w)return s;const p=workerPayFor(j,wRates[w.id]);return s+(p||0);},0);
     const profit=gross-cost;
     const margin=gross?Math.round(profit/gross*100):0;
     const gridCls=labor>0?'grid4':'grid3';
@@ -281,7 +281,7 @@ function renderCatalog(){
 function catalogRow(type,it){
   if(type==='service'){
     const margin=(it.price||0)-(it.laborCost||0)-(it.cost||0);
-    const nm=(it.name||'').replace(/"/g,'&quot;');
+    const nm=esc(it.name||'');
     return `<div class="svc-row" draggable="true" ondragstart="catalogDragStart(event,this,'${it.id}','service')" ondragend="catalogDragEnd(event,this)" ondragover="catalogDragOver(event,this,'${it.id}','service')" ondragleave="catalogDragLeave(event,this)" ondrop="catalogDrop(event,this,'${it.id}','service')">
     <span class="cat-drag-handle" title="Drag to reorder" onmousedown="catalogDragEnable(true)" onmouseup="catalogDragEnable(false)"><i class="ti ti-grip-vertical"></i></span>
     <input class="cat-name" type="text" autocomplete="off" value="${nm}" onchange="updateCatalog('service','${it.id}','name',this.value)">
@@ -289,18 +289,18 @@ function catalogRow(type,it){
     <input class="cat-num" type="number" autocomplete="off" value="${it.laborCost||0}" onchange="updateCatalog('service','${it.id}','laborCost',parseFloat(this.value)||0)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.cost||0}" onchange="updateCatalog('service','${it.id}','cost',parseFloat(this.value)||0)">
     <span class="cat-margin ${margin>=0?'pos':'neg'}">${money(margin)}</span>
-    <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove &quot;${nm}&quot; from the catalog?',()=>deleteCatalog('service','${it.id}'))"><i class="ti ti-trash"></i></button>
+    <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove \u201c${jsq(nm)}\u201d from the catalog?',()=>deleteCatalog('service','${jsq(it.id)}'))"><i class="ti ti-trash"></i></button>
   </div>`;
   }
   const margin=(it.price||0)-(it.cost||0);
-  const nm=(it.name||'').replace(/"/g,'&quot;');
+  const nm=esc(it.name||'');
   return `<div class="cat-row" draggable="true" ondragstart="catalogDragStart(event,this,'${it.id}','product')" ondragend="catalogDragEnd(event,this)" ondragover="catalogDragOver(event,this,'${it.id}','product')" ondragleave="catalogDragLeave(event,this)" ondrop="catalogDrop(event,this,'${it.id}','product')">
     <span class="cat-drag-handle" title="Drag to reorder" onmousedown="catalogDragEnable(true)" onmouseup="catalogDragEnable(false)"><i class="ti ti-grip-vertical"></i></span>
     <input class="cat-name" type="text" autocomplete="off" value="${nm}" onchange="updateCatalog('${type}','${it.id}','name',this.value)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.price||0}" onchange="updateCatalog('${type}','${it.id}','price',parseFloat(this.value)||0)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.cost||0}" onchange="updateCatalog('${type}','${it.id}','cost',parseFloat(this.value)||0)">
     <span class="cat-margin ${margin>=0?'pos':'neg'}">${money(margin)}</span>
-    <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ${nm}ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â from the catalog?',()=>deleteCatalog('${type}','${it.id}'))"><i class="ti ti-trash"></i></button>
+    <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove \u201c${jsq(esc(it.name||''))}\u201d from the catalog?',()=>deleteCatalog('${type}','${jsq(it.id)}'))"><i class="ti ti-trash"></i></button>
   </div>`;
 }
 function catalogList(type){return type==='service'?SERVICES:PRODUCTS;}
@@ -361,7 +361,7 @@ function renderMyPay(){
   keys.forEach(k=>{
     const arr=groups[k];
     const periodPay=arr.reduce((s,j)=>{const p=workerPayFor(j,rate);return s+(p||0);},0);
-    html+=`<div class="card"><div class="card-head" style="margin-bottom:10px"><div style="font-weight:700;font-size:16px">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} · ${money(periodPay)}</span></div><table style="width:100%;border-collapse:collapse;font-size:13px">${arr.sort((a,b)=>b.date>a.date?1:-1).map(j=>{const pay=workerPayFor(j,rate);return`<tr style="border-bottom:1px solid var(--line)"><td style="padding:7px 0">${fmtDate(j.date)}</td><td style="padding:7px 0;color:var(--ink-500)">${tEsc(j.customerName||'—')}</td><td style="padding:7px 0;text-align:right;font-weight:600">${pay!=null?money(pay):'—'}</td></tr>`;}).join('')}</table></div>`;
+    html+=`<div class="card"><div class="card-head" style="margin-bottom:10px"><div style="font-weight:700;font-size:16px">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} · ${money(periodPay)}</span></div><table style="width:100%;border-collapse:collapse;font-size:13px">${arr.sort((a,b)=>b.date>a.date?1:-1).map(j=>{const pay=workerPayFor(j,rate);return`<tr style="border-bottom:1px solid var(--line)"><td style="padding:7px 0">${fmtDate(j.date)}</td><td style="padding:7px 0;color:var(--ink-500)">${esc(j.customerName||'—')}</td><td style="padding:7px 0;text-align:right;font-weight:600">${pay!=null?money(pay):'—'}</td></tr>`;}).join('')}</table></div>`;
   });
   return html;
 }
@@ -374,7 +374,7 @@ function renderWorkers(){
   return`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px">
     ${techs.map(w=>{
       const rate=rates[w.id]||{};
-      const wJobs=jobs.filter(j=>j.status==='completed'&&j.techName===w.name);
+      const wJobs=jobs.filter(j=>j.status==='completed'&&j.techName===workerLabel(w));
       const totalPay=wJobs.reduce((s,j)=>{const p=workerPayFor(j,rate);return s+(p||0);},0);
       const rateLabel=rate.payType==='flat'?`${rate.payRate}/job`:rate.payType==='percent'?`${rate.payRate}% of revenue`:'No rate set';
       return`<div class="card" style="margin:0">
@@ -406,14 +406,14 @@ function renderSettings(){
       <div class="section-title"><i class="ti ti-building-store"></i> Business info</div>
       <div style="display:flex;align-items:center;gap:13px;margin-bottom:18px;padding:14px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-ctl)">
         <div class="brand-badge" style="width:50px;height:50px"><img src="${LOGO_SRC}" alt=""></div>
-        <div><div style="font-weight:700;font-size:15px">${SETTINGS.businessName}</div><div class="hint">${SETTINGS.businessSub}</div></div>
+        <div><div style="font-weight:700;font-size:15px">${esc(SETTINGS.businessName)}</div><div class="hint">${esc(SETTINGS.businessSub)}</div></div>
       </div>
-      <div class="field"><label>Business name</label><input type="text" id="set-name" value="${SETTINGS.businessName}"></div>
-      <div class="field"><label>Tagline</label><input type="text" id="set-sub" value="${SETTINGS.businessSub}"></div>
-      <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="text" id="set-phone" value="${SETTINGS.phone}"></div><div class="field" style="margin:0"><label>Website</label><input type="text" id="set-website" value="${SETTINGS.website}"></div></div>
-      <div class="field"><label>Email</label><input type="email" id="set-email" value="${SETTINGS.email}" placeholder="your@email.com"></div>
-      <div class="field"><label>Google review link</label><input type="url" id="set-review" value="${SETTINGS.googleReviewUrl}"></div>
-      <div class="field"><label>Google Maps API key <span class="optional-tag">for address autocomplete</span></label><input type="text" id="set-mapskey" value="${SETTINGS.googleMapsApiKey||''}" placeholder="AIza…" autocomplete="off"></div>
+      <div class="field"><label>Business name</label><input type="text" id="set-name" value="${esc(SETTINGS.businessName)}"></div>
+      <div class="field"><label>Tagline</label><input type="text" id="set-sub" value="${esc(SETTINGS.businessSub)}"></div>
+      <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="text" id="set-phone" value="${esc(SETTINGS.phone)}"></div><div class="field" style="margin:0"><label>Website</label><input type="text" id="set-website" value="${esc(SETTINGS.website)}"></div></div>
+      <div class="field"><label>Email</label><input type="email" id="set-email" value="${esc(SETTINGS.email)}" placeholder="your@email.com"></div>
+      <div class="field"><label>Google review link</label><input type="url" id="set-review" value="${esc(SETTINGS.googleReviewUrl)}"></div>
+      <div class="field"><label>Google Maps API key <span class="optional-tag">for address autocomplete</span></label><input type="text" id="set-mapskey" value="${esc(SETTINGS.googleMapsApiKey||'')}" placeholder="AIza…" autocomplete="off"></div>
       <button class="btn btn-primary" onclick="saveSettings(this)"><i class="ti ti-check"></i> Save changes</button>
       ${renderPasswordSettings()}
       ${typeof isOwner==='function'&&isOwner()?renderUserAdmin():''}
@@ -482,7 +482,7 @@ function renderEmailTemplates(){
         <strong><i class="ti ti-calendar-check" style="font-size:15px;vertical-align:-2px;margin-right:3px"></i>Confirmation email</strong>
         <span class="tpl-badge tpl-badge-neutral">Sent when a job is booked</span>
       </div>
-      <textarea class="tpl-area" id="tpl-confirm" placeholder="e.g. Hi {{customerName}}, your appointment is confirmed for {{date}} at {{time}}. Weâ€™ll see you at {{address}}!">${esc(SETTINGS.emailTplConfirm)}</textarea>
+      <textarea class="tpl-area" id="tpl-confirm" placeholder="e.g. Hi {{customerName}}, your appointment is confirmed for {{date}} at {{time}}. We’ll see you at {{address}}!">${esc(SETTINGS.emailTplConfirm)}</textarea>
     </div>
     <div class="tpl-section">
       <div class="tpl-section-label">
@@ -544,7 +544,7 @@ async function createCrmUser(btn){
   const role=document.getElementById('new-user-role').value;
   const password=document.getElementById('new-user-password').value;
   if(!email||!password)return toast('Enter email and temporary password');
-  setBtnLoading(btn,true,'CreatingÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦');
+  setBtnLoading(btn,true,'Creating…');
   try{
     const created=await createCrmUserAccount({email,password,role,name});
     if(created&&created.id&&!CRM_USERS.some(u=>u.id===created.id))CRM_USERS.push(created);
@@ -570,7 +570,7 @@ async function createLeadSource(name){
   replaceLeadSourceRow(created);
   return created;
 }
-function leadRow(s){const esc=s.replace(/'/g,"\\'");return `<div class="lead-chip"><span>${s}</span><i class="ti ti-x" onclick="confirmAction('Remove lead source ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ${esc}ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â?',()=>removeLeadSource('${esc}'))"></i></div>`;}
+function leadRow(s){return `<div class="lead-chip"><span>${esc(s)}</span><i class="ti ti-x" onclick="confirmAction('Remove lead source \u201c${jsq(esc(s))}\u201d?',()=>removeLeadSource('${jsq(s)}'))"></i></div>`;}
 async function addLeadSource(){
   const inp=document.getElementById('new-lead-source');const val=inp.value.trim();if(!val)return;
   try{

@@ -143,8 +143,21 @@ const FAKE_ADDRESSES=[
   {main:'244 Maple Boulevard',sub:'Old Bridge, NJ 08857'},
 ];
 
-function dOff(n){const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
-function addDays(ds,n){const d=new Date(ds);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+/* dates are 'YYYY-MM-DD' strings in the business's LOCAL time (not UTC — UTC rolls over to tomorrow in the NJ evening) */
+function localKey(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function parseKey(ds){const p=String(ds||'').slice(0,10).split('-');return new Date(+p[0],(+p[1]||1)-1,+p[2]||1);}
+function dOff(n){const d=new Date();d.setDate(d.getDate()+n);return localKey(d);}
+function addDays(ds,n){const d=parseKey(ds);d.setDate(d.getDate()+n);return localKey(d);}
+function addMonths(ds,n){const d=parseKey(ds);const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Number(n||0));const dim=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,dim));return localKey(d);}
+function daysBetween(a,b){return Math.round((parseKey(a)-parseKey(b))/86400000);}
+
+/* HTML escaping: esc() for text and attribute values, jsq() for a value placed in a '...' JS string inside an onclick="..." attribute */
+function esc(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function jsq(v){return esc(String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,'\\n'));}
+function isPaidJob(j){return !!(j&&j.payment&&!j.payment.includes('Invoice'));}
+function workerLabel(u){return (u&&(u.name||u.email))||'';}
+/* auto 'Next service due' reminders (created by older versions) duplicate the service-due logic and hide its 1-week heads-up */
+function isAutoReminder(r){return r&&r.reason==='Next service due';}
 
 let customers = [];
 let jobs = [];
@@ -218,7 +231,7 @@ function buildMidwest(){
 function nameOf(c){return ((c.firstName||'')+' '+(c.lastName||'')).trim()||c.contactName||'Customer';}
 function initials(c){return (((c.firstName||c.contactName||'?')[0]||'')+((c.lastName||'')[0]||'')).toUpperCase();}
 function hasScheduledJob(id){return jobs.some(j=>j.customerId===id&&j.status==='scheduled');}
-function hasReminder(id){return reminders.some(r=>r.customerId===id);}
+function hasReminder(id){return reminders.some(r=>r.customerId===id&&!isAutoReminder(r));}
 function fmtDate(d){if(!d)return'\u2014';const p=d.split('-');const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return months[parseInt(p[1])-1]+' '+parseInt(p[2])+', '+p[0];}
 function fmtTime(t){if(!t)return'';const[h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';const hh=h%12===0?12:h%12;return hh+':'+String(m).padStart(2,'0')+' '+ap;}
 function money(n){return '$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})}
@@ -240,7 +253,7 @@ function downloadCsv(filename,rows){
 function getDashboardTasks(){
   const today=dOff(0);const out=[];
   // callback reminders: show even if customer has a scheduled job
-  reminders.forEach(r=>{if(r.dueDate>today)return;const c=customers.find(x=>x.id===r.customerId);if(!c)return;out.push({kind:'followup',customer:c,date:r.dueDate,reason:r.reason,reminderId:r.id});});
+  reminders.forEach(r=>{if(isAutoReminder(r)||r.dueDate>today)return;const c=customers.find(x=>x.id===r.customerId);if(!c)return;out.push({kind:'followup',customer:c,date:r.dueDate,reason:r.reason,reminderId:r.id});});
   // service-due: skip if already scheduled
   customers.forEach(c=>{if(!c.nextDue)return;if(addDays(c.nextDue,-7)>today)return;if(hasScheduledJob(c.id))return;if(c.snoozeUntil&&c.snoozeUntil>today)return;if(hasReminder(c.id))return;out.push({kind:'service',customer:c,date:c.nextDue,reason:'Service due'});});
   return out.sort((a,b)=>a.date>b.date?1:-1);
@@ -248,7 +261,7 @@ function getDashboardTasks(){
 function getUpcoming(){
   const today=dOff(0),horizon=addDays(today,30);const out=[];
   // callback reminders: show within 30 days even if customer has a scheduled job
-  reminders.forEach(r=>{if(!r.dueDate||r.dueDate<=today||r.dueDate>horizon)return;const c=customers.find(x=>x.id===r.customerId);if(!c)return;out.push({kind:'followup',customer:c,date:r.dueDate,reason:r.reason});});
+  reminders.forEach(r=>{if(isAutoReminder(r)||!r.dueDate||r.dueDate<=today||r.dueDate>horizon)return;const c=customers.find(x=>x.id===r.customerId);if(!c)return;out.push({kind:'followup',customer:c,date:r.dueDate,reason:r.reason});});
   // service-due: skip if already scheduled or has a reminder
   customers.forEach(c=>{if(!c.nextDue)return;const trig=addDays(c.nextDue,-7);if(trig<=today||trig>horizon)return;if(hasScheduledJob(c.id))return;if(hasReminder(c.id))return;out.push({kind:'service',customer:c,date:c.nextDue,reason:'Service due'});});
   return out.sort((a,b)=>a.date>b.date?1:-1);

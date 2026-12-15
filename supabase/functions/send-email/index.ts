@@ -18,25 +18,37 @@ Deno.serve(async (req) => {
   if (!gmailUser || !gmailPass) return json({ error: "Email is not configured (missing GMAIL_USER or GMAIL_APP_PASSWORD secret)" }, 500);
 
   const body = await req.json().catch(() => ({}));
+
+  // Every send needs a signed-in user who has a CRM profile.
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: authData, error: authErr } = await admin.auth.getUser(token);
+  if (authErr || !authData?.user) return json({ error: "Sign in required" }, 401);
+  const { data: profile } = await admin.from("users").select("role").eq("id", authData.user.id).maybeSingle();
+  if (!profile) return json({ error: "No CRM user profile for this login" }, 403);
+
   let to: string, subject: string, html: string | undefined, text: string | undefined, replyTo: string | undefined;
   let attachments: { filename: string; content: string; encoding: string }[] | undefined;
 
   if (body.test === true) {
-    // Test mode: only ever sends to the business's own inbox.
+    // Test mode: owner only, and only ever sends to the business's own inbox.
+    if (profile.role !== "owner") return json({ error: "Owner access required" }, 403);
     to = gmailUser;
     subject = "Klean Ventz CRM: test email";
     text = "If you're reading this, your CRM can send email from your Gmail. It should also appear in your Sent folder.";
     html = `<p>If you're reading this, your CRM can send email from your Gmail.</p><p>It should also appear in your <b>Sent</b> folder.</p>`;
   } else {
-    // Real sends require a signed-in CRM user.
-    const authHeader = req.headers.get("Authorization") || "";
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: authHeader } },
-    });
-    const { data, error } = await sb.auth.getUser(authHeader.replace(/^Bearer\s+/i, ""));
-    if (error || !data?.user) return json({ error: "Sign in required" }, 401);
     ({ to, subject, html, text, replyTo } = body);
     if (!to || !subject || (!html && !text)) return json({ error: "to, subject and html or text are required" }, 400);
+    // Only send to the business inbox or to an email that belongs to a customer on the books,
+    // so a CRM login can't be used to send arbitrary mail from the business Gmail.
+    to = String(to).trim();
+    if (to.toLowerCase() !== gmailUser.toLowerCase()) {
+      const { data: match, error: matchErr } = await admin.from("customers").select("id").ilike("email", to.replace(/([%_\\])/g, "\\$1")).limit(1);
+      if (matchErr) return json({ error: matchErr.message }, 500);
+      if (!match || !match.length) return json({ error: "Recipient is not a customer email" }, 403);
+    }
+    if (replyTo && String(replyTo).toLowerCase() !== gmailUser.toLowerCase()) replyTo = undefined;
     // Optional attachments: [{ filename, content (base64) }], e.g. the PDF receipt
     if (Array.isArray(body.attachments)) {
       attachments = body.attachments

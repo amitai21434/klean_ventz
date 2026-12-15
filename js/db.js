@@ -49,20 +49,21 @@ async function dbDelete(table,id){
   dbCheck(await supabaseBrowser.from(table).delete().eq('id',id));
 }
 
-/* tasks: owners see everyone's, technicians only their own */
+/* tasks: owners see everyone's, technicians their own plus any assigned to them */
 async function dbListTasks(){
   let q=supabaseBrowser.from('tasks').select('*');
-  if(!isOwner()&&currentUser)q=q.eq('user_id',currentUser.id);
+  if(!isOwner()&&currentUser)q=q.or(`user_id.eq.${currentUser.id},assigned_to.eq.${currentUser.id}`);
   return camelize(dbCheck(await q)||[]);
 }
 
-/* settings live in a single row with id=1 */
+/* settings live in a single row with id=1; empty (null) columns are dropped so the app's defaults stay in place */
+function dropNulls(o){const out={};Object.keys(o||{}).forEach(k=>{if(o[k]!=null)out[k]=o[k];});return out;}
 async function dbGetSettings(){
   const data=dbCheck(await supabaseBrowser.from('settings').select('*').eq('id',1).maybeSingle());
-  return data?camelize(data):{};
+  return data?dropNulls(camelize(data)):{};
 }
 async function dbSaveSettings(fields){
-  return camelize(dbCheck(await supabaseBrowser.from('settings').upsert({id:1,...decamelize(fields)}).select().single()));
+  return dropNulls(camelize(dbCheck(await supabaseBrowser.from('settings').upsert({id:1,...decamelize(fields)}).select().single())));
 }
 
 /* CRM users (owner only — enforced by the database) */

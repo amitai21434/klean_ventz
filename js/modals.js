@@ -32,7 +32,7 @@ async function saveWorkerPay(userId,btn){
 function openWorkerHistory(userId){
   const w=(CRM_USERS||[]).find(u=>u.id===userId);if(!w)return;
   const rate=(SETTINGS.workerRates||{})[userId]||{};
-  const wJobs=jobs.filter(j=>j.status==='completed'&&j.techName===w.name).sort((a,b)=>b.date.localeCompare(a.date));
+  const wJobs=jobs.filter(j=>j.status==='completed'&&j.techName===workerLabel(w)).sort((a,b)=>b.date.localeCompare(a.date));
   const payFor=j=>{if(j.techPayOverride!=null)return j.techPayOverride;if(rate.payType==='flat')return rate.payRate||0;if(rate.payType==='percent')return(j.total||0)*(rate.payRate||0)/100;return null;};
   const totalPay=wJobs.reduce((s,j)=>{const p=payFor(j);return s+(p||0);},0);
   const rateLabel=rate.payType==='flat'?`${rate.payRate}/job`:rate.payType==='percent'?`${rate.payRate}% of revenue`:'No rate set';
@@ -97,7 +97,7 @@ function mapsUrl(address){return 'https://maps.google.com/?q='+encodeURIComponen
 function addressLink(address){
   if(!address)return 'No address on file';
   const ea=encodeURIComponent(address);
-  return `<span class="addr-link" onclick="event.stopPropagation();showMapsChooser(event,'${address.replace(/'/g,"\\'")}')"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px;margin-right:2px"></i>${tEsc(address)}</span>`;
+  return `<span class="addr-link" onclick="event.stopPropagation();showMapsChooser(event,'${jsq(address)}')"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px;margin-right:2px"></i>${tEsc(address)}</span>`;
 }
 function showMapsChooser(evt,address){
   document.querySelectorAll('.maps-chooser').forEach(el=>el.remove());
@@ -122,7 +122,7 @@ function closeNav(){document.getElementById('app').classList.remove('nav-open');
 /* ---------------------------------------------------------- LOG CALL OUTCOME */
 function openLogOutcome(custId,reminderId){
   const c=customers.find(x=>x.id===custId);if(!c)return;
-  showModal(`${headX('Log call','How did the call with '+nameOf(c)+' go?')}
+  showModal(`${headX('Log call','How did the call with '+esc(nameOf(c))+' go?')}
   <div class="sheet-body">
     <div class="choice" onclick="logNoAnswer(${custId},${reminderId||'null'})"><i class="ti ti-phone-x lead" style="color:var(--amber)"></i><div><div class="choice-title">No answer / left voicemail</div><div class="choice-sub">Sets a follow-up reminder for one week from today</div></div></div>
     <div class="choice" style="align-items:flex-start" onclick="document.getElementById('cb-wrap').style.display='block';this.style.borderColor='var(--ink-900)'"><i class="ti ti-calendar-clock lead" style="color:var(--ink-700)"></i><div style="flex:1"><div class="choice-title">Call back later</div><div class="choice-sub">Customer asked you to reach out on a specific date</div><div id="cb-wrap" style="display:none;margin-top:11px"><div style="display:flex;gap:8px;margin-bottom:9px"><input type="date" id="cb-date" value="${addDays(dOff(0),7)}" style="flex:1"><input type="time" id="cb-time" value="" placeholder="Time (optional)" style="flex:1"></div><button class="btn btn-sm btn-primary" onclick="logCallback(${custId},${reminderId||'null'})">Set callback reminder</button></div></div></div>
@@ -359,7 +359,7 @@ function readNewCustomerForm(){
     phone2: document.getElementById('nc-phone2').value,
     phone2Label: document.getElementById('nc-phone2-label').value,
     hasWhatsapp: document.getElementById('nc-whatsapp').checked,
-    email: document.getElementById('nc-email').value,
+    email: document.getElementById('nc-email').value.trim(),
     address: document.getElementById('nc-addr').value,
     additionalAddresses: addrListRead('nc-addrlist'),
     leadSources: (leadSources||[]),
@@ -427,40 +427,41 @@ function saveNewCustomerAndLog(btn){
 /* ---------------------------------------------------------- CUSTOMER DETAIL */
 function custCompanyFieldsHtml(c){
   if(!c.isCompany)return'';
+  const v=x=>esc(x||'');
   if(activeLoc==='mw'){
     return `<div class="section-title">Corporate</div>
     <div class="field"><label>Corporate name</label><input type="text" value="${tEsc(c.corporateName||'')}" onchange="updateCust(${c.id},'corporateName',this.value)"></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Facility</label><input type="text" value="${tEsc(c.facility||'')}" onchange="updateCust(${c.id},'facility',this.value)"></div><div class="field" style="margin:0"><label>Contact title</label><input type="text" value="${tEsc(c.contactTitle||'')}" onchange="updateCust(${c.id},'contactTitle',this.value)"></div></div>
-    <div class="field-row"><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${c.contactPhone||''}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div><div class="field" style="margin:0"><label>Meeting frequency</label><select onchange="updateCust(${c.id},'nextServiceMonths',this.value)">${MEETING_FREQUENCIES.map(f=>`<option value="${f.months}" ${(c.nextServiceMonths||12)===f.months?'selected':''}>${f.label}</option>`).join('')}</select></div></div>`;
+    <div class="field-row"><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${v(c.contactPhone)}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div><div class="field" style="margin:0"><label>Meeting frequency</label><select onchange="updateCust(${c.id},'nextServiceMonths',this.value)">${MEETING_FREQUENCIES.map(f=>`<option value="${f.months}" ${(c.nextServiceMonths||12)===f.months?'selected':''}>${f.label}</option>`).join('')}</select></div></div>`;
   }
-  return `<div class="section-title">Company / landlord</div><div class="field-row"><div class="field" style="margin:0"><label>Contact name</label><input type="text" value="${c.contactName||''}" onchange="updateCust(${c.id},'contactName',this.value)"></div><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${c.contactPhone||''}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div></div>`;
+  return `<div class="section-title">Company / landlord</div><div class="field-row"><div class="field" style="margin:0"><label>Contact name</label><input type="text" value="${v(c.contactName)}" onchange="updateCust(${c.id},'contactName',this.value)"></div><div class="field" style="margin:0"><label>Contact phone</label><input type="tel" value="${v(c.contactPhone)}" onchange="updateCust(${c.id},'contactPhone',this.value)"></div></div>`;
 }
 function openCustomer(id){
   const c=customers.find(x=>x.id===id);if(!c)return;
-  const cJobs=jobs.filter(j=>j.customerId===id);const phoneDigits=c.phone.replace(/[^0-9]/g,'');
-  const openRem=reminders.find(r=>r.customerId===id);
+  const cJobs=jobs.filter(j=>j.customerId===id);const phoneDigits=(c.phone||'').replace(/[^0-9]/g,'');
+  const openRem=reminders.find(r=>r.customerId===id&&!isAutoReminder(r));
   const sortedJobs=cJobs.sort((a,b)=>a.date>b.date?-1:1);
-  showModal(`<div class="sheet-head"><div style="display:flex;align-items:center;gap:12px"><div class="avatar lg ${c.isCompany?'company':''}">${initials(c)}</div><div><div class="sheet-title">${nameOf(c)}</div>${c.isCompany?`<div class="sheet-sub"><i class="ti ti-building" style="font-size:12px;vertical-align:-1px"></i> ${c.contactName||'Company / landlord'}</div>`:'<div class="sheet-sub">Individual customer</div>'}</div></div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
+  showModal(`<div class="sheet-head"><div style="display:flex;align-items:center;gap:12px"><div class="avatar lg ${c.isCompany?'company':''}">${initials(c)}</div><div><div class="sheet-title">${esc(nameOf(c))}</div>${c.isCompany?`<div class="sheet-sub"><i class="ti ti-building" style="font-size:12px;vertical-align:-1px"></i> ${esc(c.contactName||'Company / landlord')}</div>`:'<div class="sheet-sub">Individual customer</div>'}</div></div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
   <div class="sheet-body">
-    <div style="display:flex;gap:9px;margin-bottom:16px"><a class="btn btn-primary" href="tel:${phoneDigits}" style="flex:1"><i class="ti ti-phone"></i> Call ${c.phone}</a><button class="btn" onclick="closeModal();openLogOutcome(${c.id},${openRem?openRem.id:'null'})"><i class="ti ti-notes"></i> Log call</button></div>
-    ${openRem?`<div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-bell"></i><div>Reminder set: <strong>${openRem.reason}</strong> \u2014 ${fmtDate(openRem.dueDate)}</div></div>`:''}
+    <div style="display:flex;gap:9px;margin-bottom:16px"><a class="btn btn-primary" href="tel:${phoneDigits}" style="flex:1"><i class="ti ti-phone"></i> Call ${esc(c.phone)}</a><button class="btn" onclick="closeModal();openLogOutcome(${c.id},${openRem?openRem.id:'null'})"><i class="ti ti-notes"></i> Log call</button></div>
+    ${openRem?`<div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-bell"></i><div>Reminder set: <strong>${esc(openRem.reason)}</strong> \u2014 ${fmtDate(openRem.dueDate)}</div></div>`:''}
     <div class="grid3" style="margin-bottom:18px">
-      <div class="stat"><div class="stat-label">Total jobs</div><div class="stat-val sm">${c.jobs}</div></div>
+      <div class="stat"><div class="stat-label">Total jobs</div><div class="stat-val sm">${c.jobs||0}</div></div>
       <div class="stat"><div class="stat-label">Next due</div><div class="stat-val sm">${c.nextDue?fmtDate(c.nextDue):'\u2014'}</div></div>
       <div class="stat"><div class="stat-label">Lead sources</div><div class="stat-val sm">${(c.leadSources&&c.leadSources.length)?c.leadSources.length:'\u2014'}</div></div>
     </div>
     ${custCompanyFieldsHtml(c)}
     <div class="section-title" ${c.isCompany?'style="margin-top:16px"':''}>Customer details</div>
-    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" value="${c.firstName}" onchange="updateCust(${c.id},'firstName',this.value)"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" value="${c.lastName}" onchange="updateCust(${c.id},'lastName',this.value)"></div></div>
-    <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="tel" value="${c.phone}" onchange="updateCust(${c.id},'phone',this.value)"></div><div class="field" style="margin:0"><label>Second phone</label><input type="tel" value="${c.phone2||''}" onchange="updateCust(${c.id},'phone2',this.value)" placeholder="\u2014"><input type="text" value="${tEsc(c.phone2Label||'')}" onchange="updateCust(${c.id},'phone2Label',this.value)" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
+    <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" value="${esc(c.firstName)}" onchange="updateCust(${c.id},'firstName',this.value)"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" value="${esc(c.lastName)}" onchange="updateCust(${c.id},'lastName',this.value)"></div></div>
+    <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="tel" value="${esc(c.phone)}" onchange="updateCust(${c.id},'phone',this.value)"></div><div class="field" style="margin:0"><label>Second phone</label><input type="tel" value="${esc(c.phone2)}" onchange="updateCust(${c.id},'phone2',this.value)" placeholder="\u2014"><input type="text" value="${tEsc(c.phone2Label||'')}" onchange="updateCust(${c.id},'phone2Label',this.value)" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="cust-whatsapp-${c.id}" ${c.hasWhatsapp?'checked':''} onchange="updateCust(${c.id},'hasWhatsapp',this.checked)"><label for="cust-whatsapp-${c.id}">Customer has WhatsApp</label></div>
-    <div class="field"><label>Email</label><input type="email" value="${c.email}" onchange="updateCust(${c.id},'email',this.value)"></div>
-    <div class="field"><label>Address</label><input type="text" value="${c.address}" onchange="updateCust(${c.id},'address',this.value)"></div>
+    <div class="field"><label>Email</label><input type="email" value="${esc(c.email)}" onchange="updateCust(${c.id},'email',this.value.trim())"></div>
+    <div class="field"><label>Address</label><input type="text" value="${esc(c.address)}" onchange="updateCust(${c.id},'address',this.value)"></div>
     <div class="field"><label>Additional addresses <span class="optional-tag">optional</span></label>${addrListMount('custaddr'+c.id,c.additionalAddresses||[],c.id)}</div>
     <div class="field"><label>Lead source(s) <span class="optional-tag">how did they hear about us</span></label>${msMount('custls'+c.id,c.leadSources||[],c.id)}</div>
-    <div class="field"><label>Notes</label><textarea onchange="updateCust(${c.id},'notes',this.value)">${c.notes}</textarea></div>
+    <div class="field"><label>Notes</label><textarea onchange="updateCust(${c.id},'notes',this.value)">${esc(c.notes)}</textarea></div>
     <div class="section-title" style="display:flex;align-items:center;justify-content:space-between">Service history<button class="btn btn-sm" onclick="openAddPastJob(${c.id})"><i class="ti ti-history"></i> Add past job</button></div>
-    ${sortedJobs.length?sortedJobs.map((j,i)=>`<div class="history-item" style="cursor:pointer" onclick="closeModal();openJob(${j.id})"><div class="history-rail"><div class="dot ${j.status==='completed'?'':'amber'}"></div>${i<sortedJobs.length-1?'<div class="history-line"></div>':''}</div><div style="min-width:0;flex:1"><div style="font-size:13.5px;font-weight:600">${fmtDate(j.date)} \u2014 ${j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', ')}</div><div class="cell-sub" style="margin-top:1px">${j.status}${j.total?' \u00b7 '+money(j.total):''}${j.payment?' \u00b7 '+j.payment:''}${j.photos&&j.photos.length?' \u00b7 '+j.photos.length+' photo'+(j.photos.length>1?'s':''):''}</div>${j.techNotes?`<div class="cell-sub" style="margin-top:3px">${j.techNotes}</div>`:''}</div></div>`).join(''):'<p class="hint">No service history yet.</p>'}
+    ${sortedJobs.length?sortedJobs.map((j,i)=>`<div class="history-item" style="cursor:pointer" onclick="closeModal();openJob(${j.id})"><div class="history-rail"><div class="dot ${j.status==='completed'?'':'amber'}"></div>${i<sortedJobs.length-1?'<div class="history-line"></div>':''}</div><div style="min-width:0;flex:1"><div style="font-size:13.5px;font-weight:600">${fmtDate(j.date)} \u2014 ${esc(j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', '))}</div><div class="cell-sub" style="margin-top:1px">${j.status}${j.total?' \u00b7 '+money(j.total):''}${j.payment?' \u00b7 '+esc(j.payment):''}${j.photos&&j.photos.length?' \u00b7 '+j.photos.length+' photo'+(j.photos.length>1?'s':''):''}</div>${j.techNotes?`<div class="cell-sub" style="margin-top:3px">${esc(j.techNotes)}</div>`:''}</div></div>`).join(''):'<p class="hint">No service history yet.</p>'}
   </div>
   <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteCustomer(${id})"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();openScheduleJobForCustomer(${id})"><i class="ti ti-calendar-plus"></i> Book job</button></div>`);
 }
@@ -468,7 +469,7 @@ function confirmDeleteCustomer(id){
   const c=customers.find(x=>x.id===id);if(!c)return;
   const cJobs=jobs.filter(j=>j.customerId===id);
   const warn=cJobs.length?` This will also delete their ${cJobs.length} job${cJobs.length!==1?'s':''} and service history.`:'';
-  confirmAction(`Delete ${nameOf(c)}?${warn} This can’t be undone.`,()=>deleteCustomerCascade(id));
+  confirmAction(`Delete ${esc(nameOf(c))}?${warn} This can’t be undone.`,()=>deleteCustomerCascade(id));
 }
 async function deleteCustomerCascade(id){
   try{
@@ -499,15 +500,15 @@ function updateCust(id,field,val){
 function openAddPastJob(customerId){
   const cust=customers.find(c=>c.id===customerId);if(!cust)return;
   paymentSet=new Set();
-  showModal(`${headX('Add past job',nameOf(cust)+' — backfilled from history')}
+  showModal(`${headX('Add past job',esc(nameOf(cust))+' — backfilled from history')}
   <div class="sheet-body">
     <div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-history"></i><div>This records an already-completed job in the past. No emails are sent.</div></div>
     <div class="field"><label>Date completed</label><input type="date" id="ap-date" value="${dOff(0)}"></div>
     ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="ap-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
     <div class="section-title">Services</div>
-    <div id="ap-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="apsvc-${s.id}" onchange="apQtySync('${s.id}')"><label for="apsvc-${s.id}">${s.name}</label><span class="svc-qty-ctl" id="apqc-${s.id}" style="display:none"><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="apqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="appo-${s.id}" placeholder="${s.price}" title="Line total" oninput="apRecalcTotal()" style="display:none"><span class="price" id="appl-${s.id}">${money(s.price)}</span></div>`).join('')}</div>
+    <div id="ap-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="apsvc-${s.id}" onchange="apQtySync('${s.id}')"><label for="apsvc-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="apqc-${s.id}" style="display:none"><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="apqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="appo-${s.id}" placeholder="${s.price}" title="Line total" oninput="apRecalcTotal()" style="display:none"><span class="price" id="appl-${s.id}">${money(s.price)}</span></div>`).join('')}</div>
     <div class="section-title" style="margin-top:16px">Products</div>
-    <div id="ap-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="apprd-${p.id}" onchange="apRecalcTotal()"><label for="apprd-${p.id}">${p.name}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+    <div id="ap-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="apprd-${p.id}" onchange="apRecalcTotal()"><label for="apprd-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
     <div class="section-title" style="margin-top:16px">Payment</div>
     <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Charge total</label><input type="number" id="ap-total" value="0" oninput="apUpdateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="ap-discount" placeholder="0" oninput="apUpdateNet()"></div></div>
     <div class="callout callout-ink" style="margin-bottom:14px;justify-content:space-between;align-items:center"><span style="font-weight:600;color:var(--ink-900)">Net collected</span><span class="mono" id="ap-net" style="font-size:18px;font-weight:700;color:var(--ink-900)">$0.00</span></div>
@@ -563,16 +564,15 @@ async function saveAddPastJob(customerId,btn){
     if(!created)throw new Error('No job returned');
     jobs.push(created);
     nextJobId=Math.max(nextJobId,(created.id||0)+1);
-    const nd=new Date(date);nd.setMonth(nd.getMonth()+(created.nextServiceMonths||nextServiceMonths));
+    const nextDue=addMonths(date,created.nextServiceMonths||nextServiceMonths);
     await updateCustomerFields(cust,{
       lastService:date,
       jobs:(cust.jobs||0)+1,
       nextServiceMonths:created.nextServiceMonths||nextServiceMonths,
-      nextDue:nd.toISOString().slice(0,10)
+      nextDue
     });
+    // the dashboard raises 'Service due' from nextDue a week ahead; no separate reminder needed
     await clearCustomerReminders(customerId);
-    try{await upsertReminder(customerId,nd.toISOString().slice(0,10),'Next service due',null);}
-    catch(err){console.error('auto-reminder error',err);}
     closeModal();toast('Past job added');
     openCustomer(customerId);
   }catch(err){console.error('saveAddPastJob error',err);toast('Error saving job');}
@@ -616,7 +616,7 @@ function renderSjCustInfo(){
       ${c.email?`<div class="cell-sub">${tEsc(c.email)}</div>`:''}
       ${c.nextDue?`<div class="cell-sub" style="margin-top:4px">Next due ${fmtDate(c.nextDue)}</div>`:''}
       <div style="margin-top:8px;font-weight:600;font-size:12.5px;color:var(--ink-900)">Service history${cJobs.length?` (${cJobs.length})`:''}</div>
-      ${cJobs.length?cJobs.slice(0,5).map(j=>`<div class="cell-sub" style="margin-top:2px">${fmtDate(j.date)} \u00b7 ${j.services.map(svcName).join(', ')||'\u2014'} \u00b7 ${j.status}</div>`).join(''):'<div class="cell-sub">No previous jobs</div>'}
+      ${cJobs.length?cJobs.slice(0,5).map(j=>`<div class="cell-sub" style="margin-top:2px">${fmtDate(j.date)} \u00b7 ${esc(j.services.map(svcName).join(', ')||'\u2014')} \u00b7 ${j.status}</div>`).join(''):'<div class="cell-sub">No previous jobs</div>'}
     </div>
   </div>`;
 }
@@ -650,7 +650,7 @@ function openScheduleJob(prefillId){
     <button class="close-x sj-tab-close" onclick="closeModal()"><i class="ti ti-x"></i></button>
   </div>
   <div class="sj-form-pane">
-    ${headX('Schedule job',pre?'For '+nameOf(pre):'Book a new appointment')}
+    ${headX('Schedule job',pre?'For '+esc(nameOf(pre)):'Book a new appointment')}
     <div class="sheet-body">
       <div class="field">
         <label>Customer</label>
@@ -665,16 +665,16 @@ function openScheduleJob(prefillId){
       <div class="field"><label>Job length</label><div class="segmented" id="sj-duration">${durationButtons(2,'sjSetDuration')}</div><div class="hint cell-mono" id="sj-time-range" style="margin-top:6px"></div></div>
       ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="sj-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
       <div class="section-title">Services</div>
-      <div id="sj-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="svc-${s.id}" ${preServ.includes(s.id)?'checked':''} onchange="sjQtySync('${s.id}')"><label for="svc-${s.id}">${s.name}</label><span class="svc-qty-ctl" id="sqc-${s.id}" style="display:${preServ.includes(s.id)?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="sqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="spo-${s.id}" value="${preServ.includes(s.id)?s.price:''}" placeholder="${s.price}" title="Line total" style="display:${preServ.includes(s.id)?'inline-block':'none'}"><span class="price" id="spl-${s.id}" style="display:${preServ.includes(s.id)?'none':''}">${money(s.price)}</span></div>`).join('')}</div>
+      <div id="sj-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="svc-${s.id}" ${preServ.includes(s.id)?'checked':''} onchange="sjQtySync('${s.id}')"><label for="svc-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="sqc-${s.id}" style="display:${preServ.includes(s.id)?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="sqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="spo-${s.id}" value="${preServ.includes(s.id)?s.price:''}" placeholder="${s.price}" title="Line total" style="display:${preServ.includes(s.id)?'inline-block':'none'}"><span class="price" id="spl-${s.id}" style="display:${preServ.includes(s.id)?'none':''}">${money(s.price)}</span></div>`).join('')}</div>
       <div id="sj-new-svc-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px;display:none"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="sj-ns-name" placeholder="Service name" style="flex:2;min-width:120px"><input type="number" id="sj-ns-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="sjSaveNewService(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-svc-form').style.display='none'">Cancel</button></div></div>
       <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-svc-form').style.display='';document.getElementById('sj-ns-name').focus()"><i class="ti ti-plus"></i> Add new service</button></div>
       <div class="surcharge-box"><input type="checkbox" id="sj-surcharge"><label>Above 2nd floor surcharge</label><input type="number" id="sj-surcharge-amt" placeholder="$0"></div>
       <div class="section-title" style="margin-top:16px">Products</div>
-      <div id="sj-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="prd-${p.id}"><label for="prd-${p.id}">${p.name}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+      <div id="sj-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="prd-${p.id}"><label for="prd-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
       <div id="sj-new-prd-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="sj-np-name" placeholder="Product name" style="flex:2;min-width:120px"><input type="number" id="sj-np-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="sjSaveNewProduct(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-prd-form').style.display='none'">Cancel</button></div></div>
       <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-prd-form').style.display='';document.getElementById('sj-np-name').focus()"><i class="ti ti-plus"></i> Add new product</button></div>
       <div class="section-title" style="margin-top:16px">Job notes</div>
-      <div class="field" style="margin:0"><textarea id="sj-notes" placeholder="Access notes, customer requests\u2026">${pre?pre.notes||'':''}</textarea></div>
+      <div class="field" style="margin:0"><textarea id="sj-notes" placeholder="Access notes, customer requests\u2026">${pre?esc(pre.notes||''):''}</textarea></div>
       <div class="check-row" style="margin-top:14px"><input type="checkbox" id="sj-sendemail" checked><label for="sj-sendemail">Send confirmation email</label></div>
     </div>
     <div class="sheet-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveJob(this)"><i class="ti ti-calendar-plus"></i> Book job</button></div>
@@ -795,7 +795,7 @@ function renderSjWeek(){
   for(let h=H0;h<=H1;h++){const top=(h-H0)*HH;const label=(h%12===0?12:h%12)+(h<12?'a':'p');grid+=`<div style="position:absolute;top:${top}px;left:0;width:${totalW}px;border-top:1px solid var(--line)"></div><div class="cell-mono" style="position:absolute;top:${top-6}px;left:0;width:${GUT-6}px;text-align:right;font-size:9px;color:var(--ink-400)">${label}</div>`;}
   let seps='';for(let i=0;i<6;i++){const left=GUT+i*COLW;seps+=`<div style="position:absolute;top:0;bottom:0;left:${left}px;border-left:1px solid var(--line)"></div>`;}
   let blocks='';
-  days.forEach((k,di)=>{const evs=dayEvs[di];evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-3;const cw=COLW/e.cols;const left=GUT+di*COLW+e.col*cw+1;const w=cw-3;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="sjShowJobPop(${j.id},event)" style="top:${top}px;left:${left}px;width:${w}px;height:${height}px;padding:3px 5px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'};font-size:9.5px">${fmtTime(j.time)}</div><div class="cal-event-name" style="font-size:10.5px">${j.customerName}</div></div>`;});});
+  days.forEach((k,di)=>{const evs=dayEvs[di];evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-3;const cw=COLW/e.cols;const left=GUT+di*COLW+e.col*cw+1;const w=cw-3;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="sjShowJobPop(${j.id},event)" style="top:${top}px;left:${left}px;width:${w}px;height:${height}px;padding:3px 5px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'};font-size:9.5px">${fmtTime(j.time)}</div><div class="cal-event-name" style="font-size:10.5px">${esc(j.customerName)}</div></div>`;});});
   return `<div class="sj-cal-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="sjCalNavWeek(-1)"><i class="ti ti-chevron-left"></i></button><h3 style="font-size:13px;font-weight:700;letter-spacing:-.01em">${fmtDate(start)} \u2013 ${fmtDate(addDays(start,6))}</h3><button class="btn btn-sm btn-icon" onclick="sjCalNavWeek(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="sjCalToday()">Today</button></div>${sjCalToggle('week')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px"><div style="min-width:${totalW}px">${header}<div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${seps}${blocks}</div></div></div>`;
 }
 
@@ -808,7 +808,7 @@ function renderSjDay(){
   let grid='';
   for(let h=H0;h<=H1;h++){const top=(h-H0)*HH;const label=(h%12===0?12:h%12)+(h<12?' AM':' PM');grid+=`<div style="position:absolute;top:${top}px;left:0;right:0;height:0;border-top:1px solid var(--line)"></div><div class="cell-mono" style="position:absolute;top:${top-7}px;left:0;width:${GUT-10}px;text-align:right;font-size:10px;color:var(--ink-400)">${label}</div>`;}
   let blocks='';
-  evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-5;const leftCalc=`calc(${GUT}px + (100% - ${GUT}px) * ${e.col/e.cols})`;const widthCalc=`calc((100% - ${GUT}px) * ${1/e.cols} - 6px)`;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="sjShowJobPop(${j.id},event)" style="top:${top}px;left:${leftCalc};width:${widthCalc};height:${height}px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}\u2013${fmtTime(minsToHHMM(e.end))} \u00b7 ${j.status}</div><div class="cal-event-name">${j.customerName}</div><div class="cal-event-meta">${j.services.map(svcName).join(', ')}</div></div>`;});
+  evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-5;const leftCalc=`calc(${GUT}px + (100% - ${GUT}px) * ${e.col/e.cols})`;const widthCalc=`calc((100% - ${GUT}px) * ${1/e.cols} - 6px)`;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="sjShowJobPop(${j.id},event)" style="top:${top}px;left:${leftCalc};width:${widthCalc};height:${height}px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}\u2013${fmtTime(minsToHHMM(e.end))} \u00b7 ${j.status}</div><div class="cal-event-name">${esc(j.customerName)}</div><div class="cal-event-meta">${esc(j.services.map(svcName).join(', '))}</div></div>`;});
   const totalH=(H1-H0)*HH+12;
   const dp=key.split('-');const dObj=new Date(+dp[0],+dp[1]-1,+dp[2]);const dayName=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dObj.getDay()];
   const isToday=key===dOff(0);
@@ -828,7 +828,7 @@ function sjShowJobPop(id,evt){
   pop.innerHTML=`<button class="sj-job-pop-x" onclick="closeSjJobPop()"><i class="ti ti-x"></i></button>
     <div style="font-weight:700;font-size:14px;padding-right:22px;color:var(--ink-900)">${tEsc(j.customerName)}</div>
     <div class="cell-sub cell-mono" style="margin-top:3px">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}\u2013${fmtTime(minsToHHMM(endMins))}</div>
-    <div class="cell-sub" style="margin-top:3px">${j.services.map(svcName).join(', ')||'\u2014'}</div>
+    <div class="cell-sub" style="margin-top:3px">${esc(j.services.map(svcName).join(', ')||'\u2014')}</div>
     ${c.address?`<div class="cell-sub" style="margin-top:4px;display:flex;align-items:center;gap:4px"><i class="ti ti-map-pin" style="font-size:11px;color:var(--ink-400);flex-shrink:0"></i>${addressLink(c.address)}</div>`:''}
     <div style="margin-top:8px"><span class="badge ${statusBadge(j.status)}">${j.status}</span></div>`;
   document.body.appendChild(pop);
@@ -928,32 +928,32 @@ function openCompleteJob(id){
   CS_TIME=j.time;
   CS_PRICES=j.servicePrices||{};
   const cc=customers.find(x=>x.id===j.customerId)||{};
-  showModal(`${headX('Complete job',nameOf(cc))}
+  showModal(`${headX('Complete job',esc(nameOf(cc)))}
   <div class="sheet-body">
-    <div class="callout callout-green" style="margin-bottom:14px"><i class="ti ti-calendar-check"></i><div><strong>${fmtDate(j.date)} \u00b7 <span id="cs-time-range">${timeRangeLabel(j.time,j.durationHours||2)}</span></strong><div style="color:var(--ink-500);margin-top:1px"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px"></i> ${addressLink(cc.address)}${cc.phone?' \u00b7 '+cc.phone:''}</div></div></div>
+    <div class="callout callout-green" style="margin-bottom:14px"><i class="ti ti-calendar-check"></i><div><strong>${fmtDate(j.date)} \u00b7 <span id="cs-time-range">${timeRangeLabel(j.time,j.durationHours||2)}</span></strong><div style="color:var(--ink-500);margin-top:1px"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px"></i> ${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''}</div></div></div>
     <div class="field"><label>Job length <span class="optional-tag">set at booking</span></label><div class="callout callout-ink" style="padding:8px 12px;font-weight:600">${j.durationHours||2} hour${(j.durationHours||2)!==1?'s':''}</div></div>
     ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field-row"><div class="field" style="margin:0"><label>Worker <span class="optional-tag">who did this job</span></label><select id="cs-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}" ${j.techName===(u.name||u.email)?'selected':''}>` + tEsc(u.name||u.email) + `</option>`).join('')}</select></div><div class="field" style="margin:0"><label>Custom pay for this job <span class="optional-tag">optional, overrides rate</span></label><input type="number" id="cs-techpay" value="${j.techPayOverride!=null?j.techPayOverride:''}" placeholder="e.g. 80"></div></div>`:''}
     <div class="section-title">Services performed</div>
-    <div id="cs-services-list">${SERVICES.map(s=>{const q=qtyOf(j,s.id);const chk=j.services.includes(s.id);const bookedPrice=CS_PRICES[s.id]!=null?CS_PRICES[s.id]:s.price;return `<div class="check-row"><input type="checkbox" id="cs-${s.id}" ${chk?'checked':''} onchange="csQtySync('${s.id}');recalcCompleteTotal()"><label for="cs-${s.id}">${s.name}</label><span class="svc-qty-ctl" id="csqc-${s.id}" style="display:${chk?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="csqv-${s.id}">${chk?q:1}</span><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="cspo-${s.id}" value="${chk?bookedPrice*q:''}" placeholder="${bookedPrice*q}" title="Line total" oninput="recalcCompleteTotal()" style="display:${chk?'inline-block':'none'}"><span class="price" id="cspl-${s.id}" style="display:${chk?'none':''}">$${bookedPrice}/ea</span></div>`;}).join('')}</div>
+    <div id="cs-services-list">${SERVICES.map(s=>{const q=qtyOf(j,s.id);const chk=j.services.includes(s.id);const bookedPrice=CS_PRICES[s.id]!=null?CS_PRICES[s.id]:s.price;return `<div class="check-row"><input type="checkbox" id="cs-${s.id}" ${chk?'checked':''} onchange="csQtySync('${s.id}');recalcCompleteTotal()"><label for="cs-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="csqc-${s.id}" style="display:${chk?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="csqv-${s.id}">${chk?q:1}</span><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="cspo-${s.id}" value="${chk?bookedPrice*q:''}" placeholder="${bookedPrice*q}" title="Line total" oninput="recalcCompleteTotal()" style="display:${chk?'inline-block':'none'}"><span class="price" id="cspl-${s.id}" style="display:${chk?'none':''}">$${bookedPrice}/ea</span></div>`;}).join('')}</div>
     <div id="cs-new-svc-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="cs-ns-name" placeholder="Service name" style="flex:2;min-width:120px"><input type="number" id="cs-ns-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="csSaveNewService(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-svc-form').style.display='none'">Cancel</button></div></div>
     <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-svc-form').style.display='';document.getElementById('cs-ns-name').focus()"><i class="ti ti-plus"></i> Add new service</button></div>
     <div class="surcharge-box"><input type="checkbox" id="cs-surcharge" ${j.surcharge?'checked':''} onchange="recalcCompleteTotal()"><label>Above 2nd floor surcharge</label><input type="number" id="cs-surcharge-amt" value="${j.surchargeAmt||''}" placeholder="$0" oninput="recalcCompleteTotal()"></div>
     <div class="section-title" style="margin-top:16px">Products sold</div>
-    <div id="cs-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="cp-${p.id}" ${j.products.includes(p.id)?'checked':''} onchange="recalcCompleteTotal()"><label for="cp-${p.id}">${p.name}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+    <div id="cs-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="cp-${p.id}" ${j.products.includes(p.id)?'checked':''} onchange="recalcCompleteTotal()"><label for="cp-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
     <div id="cs-new-prd-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="cs-np-name" placeholder="Product name" style="flex:2;min-width:120px"><input type="number" id="cs-np-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="csSaveNewProduct(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='none'">Cancel</button></div></div>
     <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='';document.getElementById('cs-np-name').focus()"><i class="ti ti-plus"></i> Add new product</button></div>
     <div class="section-title" style="margin-top:16px">Payment</div>
     <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Charge total</label><input type="number" id="cs-total" value="${jobCharge(j)}" oninput="updateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="cs-discount" value="${j.discount||''}" placeholder="0" oninput="updateNet()"></div></div>
-    <div class="field"><label>Discount reason <span class="optional-tag">optional</span></label><input type="text" id="cs-discount-reason" value="${j.discountReason||''}" placeholder="e.g. repeat customer"></div>
+    <div class="field"><label>Discount reason <span class="optional-tag">optional</span></label><input type="text" id="cs-discount-reason" value="${esc(j.discountReason||'')}" placeholder="e.g. repeat customer"></div>
     <div class="callout callout-ink" style="margin-bottom:14px;justify-content:space-between;align-items:center"><span style="font-weight:600;color:var(--ink-900)">Net collected</span><span class="mono" id="cs-net" style="font-size:18px;font-weight:700;color:var(--ink-900)">${money2(jobCharge(j))}</span></div>
     <label style="display:block;margin-bottom:7px">Payment method <span class="optional-tag">pick one or more — enter amount if split</span></label>
     <div class="pay-opts">${PAYMENT_METHODS.map(m=>`<div class="pay-opt-wrap"><div class="pay-opt" id="pay-${m}" onclick="togglePay('${m}')">${m}</div><input type="number" class="pay-amt" id="pamt-${m}" placeholder="$" style="display:none" oninput="syncPayLabel()"></div>`).join('')}</div>
     <div class="section-title" style="margin-top:18px">Job record</div>
     ${cc.notes?`<div class="callout callout-ink" style="margin-bottom:10px"><i class="ti ti-user"></i><div><strong>Customer note:</strong> ${tEsc(cc.notes)}</div></div>`:''}
     ${j.notes?`<div class="callout callout-ink" style="margin-bottom:10px"><i class="ti ti-clipboard"></i><div><strong>Job note:</strong> ${tEsc(j.notes)}</div></div>`:''}
-    <div class="field"><label>Tech notes</label><textarea id="cs-notes" placeholder="What you found, what you did\u2026">${j.techNotes||''}</textarea></div>
+    <div class="field"><label>Tech notes</label><textarea id="cs-notes" placeholder="What you found, what you did\u2026">${esc(j.techNotes||'')}</textarea></div>
     <div class="field"><label>Note to customer <span class="optional-tag">shown on invoice/receipt</span></label><textarea id="cs-customernote" placeholder="Thank you for your business!">${tEsc(j.customerNote||'')}</textarea></div>
-    <div class="field"><label>Photos <span class="optional-tag">before / after</span></label>${j.photos&&j.photos.length?`<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">${j.photos.map(url=>`<img src="${url}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" alt="">`).join('')}</div>`:''}<input type="file" id="cs-photos" accept="image/*" multiple onchange="previewSelectedPhotos(this)"><div id="cs-photos-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div></div>
+    <div class="field"><label>Photos <span class="optional-tag">before / after</span></label>${j.photos&&j.photos.length?`<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">${j.photos.map(url=>`<img src="${esc(url)}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" alt="">`).join('')}</div>`:''}<input type="file" id="cs-photos" accept="image/*" multiple onchange="previewSelectedPhotos(this)"><div id="cs-photos-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div></div>
     <div class="field" style="margin:0"><label>Next service due in</label><select id="cs-next">${NEXT_SERVICE.map(m=>`<option value="${m}" ${(j.nextServiceMonths||12)===m?'selected':''}>${m} months</option>`).join('')}</select></div>
   </div>
   <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn" onclick="completeJob(${id},this,true)"><i class="ti ti-check"></i> Complete only</button><button class="btn btn-success" id="cs-complete-btn" onclick="completeJob(${id},this,false)"><i class="ti ti-check"></i> Complete &amp; send receipt</button></div>`,'wide');
@@ -1107,6 +1107,7 @@ async function saveJobEdits(id,btn){
       discountReason:j.discountReason,
       total:j.total,
       payment:j.payment,
+      servicePrices:j.servicePrices||{},
       techNotes:j.techNotes,
       photos:j.photos,
       nextServiceMonths:j.nextServiceMonths,
@@ -1142,6 +1143,7 @@ async function completeJob(id,btn,skipEmail=false){
       discountReason:j.discountReason,
       total:j.total,
       payment:j.payment,
+      servicePrices:j.servicePrices||{},
       techNotes:j.techNotes,
       photos:j.photos,
       nextServiceMonths:j.nextServiceMonths,
@@ -1155,25 +1157,20 @@ async function completeJob(id,btn,skipEmail=false){
     if(!updated)throw new Error('No job returned');
     Object.assign(j,updated);
     const cust=customers.find(c=>c.id===j.customerId);
-    let nd=null;
     if(cust){
-      nd=new Date(j.date);nd.setMonth(nd.getMonth()+j.nextServiceMonths);
       await updateCustomerFields(cust,{
         lastService:j.date,
         jobs:(cust.jobs||0)+1,
         snoozeUntil:null,
         nextServiceMonths:j.nextServiceMonths,
-        nextDue:nd.toISOString().slice(0,10)
+        nextDue:addMonths(j.date,j.nextServiceMonths)
       });
     }
+    // the dashboard raises 'Service due' from nextDue a week ahead; no separate reminder needed
     await clearCustomerReminders(j.customerId);
-    if(cust&&nd){
-      try{await upsertReminder(j.customerId,nd.toISOString().slice(0,10),'Next service due',null);}
-      catch(err){console.error('auto-reminder error',err);}
-    }
     let emailSent=false;
     if(!skipEmail)emailSent=await sendJobEmail('completed',j,cust);
-    const isInv=[...paymentSet].includes('Invoice');
+    const isInv=!isPaidJob(j);
     closeModal();
     toast(skipEmail?'Job completed — no email sent':(emailSent?(isInv?'Complete — invoice & review sent':'Complete — receipt & review sent'):'Complete — email not sent'));
     showView('jobs');showSuccessFlourish();
@@ -1183,7 +1180,7 @@ async function completeJob(id,btn,skipEmail=false){
 function openRescheduleJob(id){
   const j=jobs.find(x=>x.id===id);if(!j)return;
   const cc=customers.find(x=>x.id===j.customerId)||{};
-  showModal(`${headX('Reschedule job',nameOf(cc))}
+  showModal(`${headX('Reschedule job',esc(nameOf(cc)))}
   <div class="sheet-body">
     <div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-calendar-event"></i><div>Currently scheduled: <strong>${fmtDate(j.date)} at ${fmtTime(j.time)}</strong></div></div>
     <div class="field-row">
@@ -1209,29 +1206,29 @@ async function saveReschedule(id,btn){
 
 function openCompletedJob(j){
   const cc=customers.find(x=>x.id===j.customerId)||{};
-  const sentLine=j.payment&&j.payment!=='Invoice'?'Receipt &amp; review request':'Invoice &amp; review request';
-  showModal(`${headX('Completed job',nameOf(cc))}
+  const sentLine=isPaidJob(j)?'Receipt &amp; review request':'Invoice &amp; review request';
+  showModal(`${headX('Completed job',esc(nameOf(cc)))}
   <div class="sheet-body">
     <div class="grid2" style="margin-bottom:16px">
       <div class="stat"><div class="stat-label">Date</div><div class="stat-val sm">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</div></div>
       <div class="stat accent-green"><div class="stat-label">Total collected</div><div class="stat-val sm">${money(j.total)}</div></div>
     </div>
-    <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+cc.phone:''}</div></div>
+    <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''}</div></div>
     <div style="display:grid;gap:10px;font-size:13.5px">
-      <div><span class="cell-sub">Services</span><div style="font-weight:600">${j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', ')||'\u2014'}</div></div>
-      ${j.products.length?`<div><span class="cell-sub">Products</span><div style="font-weight:600">${j.products.map(svcName).join(', ')}</div></div>`:''}
-      ${j.discount?`<div><span class="cell-sub">Discount</span><div style="font-weight:600;color:var(--red)">-${money(j.discount)}${j.discountReason?' ('+j.discountReason+')':''}</div></div>`:''}
-      <div><span class="cell-sub">Payment</span><div style="font-weight:600">${j.payment||'\u2014'}</div></div>
+      <div><span class="cell-sub">Services</span><div style="font-weight:600">${esc(j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', ')||'\u2014')}</div></div>
+      ${j.products.length?`<div><span class="cell-sub">Products</span><div style="font-weight:600">${esc(j.products.map(svcName).join(', '))}</div></div>`:''}
+      ${j.discount?`<div><span class="cell-sub">Discount</span><div style="font-weight:600;color:var(--red)">-${money(j.discount)}${j.discountReason?' ('+esc(j.discountReason)+')':''}</div></div>`:''}
+      <div><span class="cell-sub">Payment</span><div style="font-weight:600">${esc(j.payment||'\u2014')}</div></div>
       ${j.payment&&j.payment.toLowerCase().includes('check')?`<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface-2);border-radius:8px;border:1px solid var(--line)"><input type="checkbox" id="cj-check-dep" ${j.checkDeposited?'checked':''} onchange="toggleCheckDeposited(${j.id},this.checked)"><label for="cj-check-dep" style="font-weight:600;cursor:pointer">Check deposited</label>${j.checkDeposited?'<span class="badge badge-green" style="margin-left:auto">Deposited</span>':'<span class="badge" style="margin-left:auto;background:var(--amber-bg);color:var(--amber)">Pending</span>'}</div>`:''}
       ${cc.notes?`<div><span class="cell-sub">Customer note</span><div style="font-weight:600">${tEsc(cc.notes)}</div></div>`:''}
       ${j.notes?`<div><span class="cell-sub">Job note</span><div style="font-weight:600">${tEsc(j.notes)}</div></div>`:''}
-      ${j.techNotes?`<div><span class="cell-sub">Tech notes</span><div style="font-weight:600">${j.techNotes}</div></div>`:''}
-      ${j.photos&&j.photos.length?`<div><span class="cell-sub">Photos</span><div style="display:flex;gap:8px;margin-top:5px;flex-wrap:wrap">${j.photos.map(url=>`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="Job photo"></a>`).join('')}</div></div>`:''}
+      ${j.techNotes?`<div><span class="cell-sub">Tech notes</span><div style="font-weight:600">${esc(j.techNotes)}</div></div>`:''}
+      ${j.photos&&j.photos.length?`<div><span class="cell-sub">Photos</span><div style="display:flex;gap:8px;margin-top:5px;flex-wrap:wrap">${j.photos.map(url=>`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="Job photo"></a>`).join('')}</div></div>`:''}
       <div><span class="cell-sub">Next service due</span><div style="font-weight:600">${j.nextServiceMonths} months \u00b7 ${cc.nextDue?fmtDate(cc.nextDue):'\u2014'}</div></div>
     </div>
     <div class="callout callout-green" style="margin-top:16px"><i class="ti ti-mail-fast"></i><div><strong>Sent automatically:</strong> ${sentLine}</div></div>
   </div>
-  <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${j.id},true)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();openInvoice(${j.id})"><i class="ti ti-file-text"></i> View ${j.payment&&j.payment!=='Invoice'?'receipt':'invoice'}</button></div>`);
+  <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${j.id},true)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();openInvoice(${j.id})"><i class="ti ti-file-text"></i> View ${isPaidJob(j)?'receipt':'invoice'}</button></div>`);
 }
 async function toggleCheckDeposited(id,val){
   try{
@@ -1260,11 +1257,11 @@ async function deleteJobRecord(id,wasCompleted){
 }
 
 /* ---------------------------------------------------------- INVOICE / RECEIPT */
-function invRow(name,amt){return `<tr><td>${name}</td><td>${money2(amt)}</td></tr>`;}
+function invRow(name,amt){return `<tr><td>${esc(name)}</td><td>${money2(amt)}</td></tr>`;}
 function openInvoice(id){
   const j=jobs.find(x=>x.id===id);if(!j)return;
   const c=customers.find(x=>x.id===j.customerId)||{};
-  const paid=j.payment&&j.payment!=='Invoice';
+  const paid=isPaidJob(j);
   const docType=paid?'RECEIPT':'INVOICE';
   let rows='';let subtotal=0;
   (j.services||[]).forEach(function(sid){const s=SERVICES.find(x=>x.id===sid);if(s){const qty=qtyOf(j,sid);const lineTotal=priceOf(j,sid)*qty;subtotal+=lineTotal;rows+=invRow(svcQtyName(sid,j.serviceQtys),lineTotal);}});
@@ -1275,29 +1272,29 @@ function openInvoice(id){
   const invNo='KV-'+(j.date||'').replace(/-/g,'')+'-'+String(j.id).padStart(3,'0');
   const billName=((c.firstName||'')+' '+(c.lastName||'')).trim()||c.contactName||j.customerName;
   const statusBox=paid
-    ? '<div class="callout callout-green"><i class="ti ti-circle-check"></i><div><strong>PAID</strong> \u00b7 '+j.payment+'</div></div>'
+    ? '<div class="callout callout-green"><i class="ti ti-circle-check"></i><div><strong>PAID</strong> \u00b7 '+esc(j.payment)+'</div></div>'
     : '<div class="callout callout-amber"><i class="ti ti-clock"></i><div><strong>BALANCE DUE: '+money2(total)+'</strong><div style="font-size:12px;margin-top:2px;color:var(--amber)">Payment options: Cash, Check, Venmo, Zelle, CashApp, Wire</div></div></div>';
   showModal(`
   <div class="sheet-head no-print"><div class="sheet-title">${docType}</div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
   <div class="sheet-body invoice" id="invoice-doc">
     <div class="inv-head">
-      <div class="inv-brand"><div class="brand-badge"><img src="${LOGO_SRC}" alt=""></div><div><div class="inv-co">${SETTINGS.businessName}</div><div class="inv-co-sub">${SETTINGS.businessSub}</div><div class="inv-co-sub mono">${SETTINGS.phone} \u00b7 ${SETTINGS.website}</div></div></div>
+      <div class="inv-brand"><div class="brand-badge"><img src="${LOGO_SRC}" alt=""></div><div><div class="inv-co">${esc(SETTINGS.businessName)}</div><div class="inv-co-sub">${esc(SETTINGS.businessSub)}</div><div class="inv-co-sub mono">${esc(SETTINGS.phone)} \u00b7 ${esc(SETTINGS.website)}</div></div></div>
       <div><div class="inv-doctype">${docType}</div><div class="inv-meta">No. ${invNo}</div><div class="inv-meta">${fmtDate(j.date)}</div></div>
     </div>
     <div class="inv-parties">
-      <div><div class="lbl">Bill to</div><div style="font-weight:600;font-size:13.5px">${billName}</div>${c.isCompany&&c.contactName?`<div>${c.contactName}</div>`:''}<div class="cell-sub">${c.address||''}</div><div class="cell-sub mono">${c.phone||''}</div><div class="cell-sub">${c.email||''}</div></div>
+      <div><div class="lbl">Bill to</div><div style="font-weight:600;font-size:13.5px">${esc(billName)}</div>${c.isCompany&&c.contactName?`<div>${esc(c.contactName)}</div>`:''}<div class="cell-sub">${esc(c.address)}</div><div class="cell-sub mono">${esc(c.phone)}</div><div class="cell-sub">${esc(c.email)}</div></div>
       <div style="text-align:right"><div class="lbl">Service date</div><div class="mono" style="font-size:12.5px">${fmtDate(j.date)} ${fmtTime(j.time)}</div></div>
     </div>
     <table class="inv-table"><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>${rows||'<tr><td class="cell-sub">No items recorded</td><td></td></tr>'}</tbody></table>
     <div class="inv-totals">
       <div class="row"><span class="cell-sub">Subtotal</span><span>${money2(subtotal)}</span></div>
-      ${discount?`<div class="row" style="color:var(--red)"><span>Discount${j.discountReason?' ('+j.discountReason+')':''}</span><span>-${money2(discount)}</span></div>`:''}
+      ${discount?`<div class="row" style="color:var(--red)"><span>Discount${j.discountReason?' ('+esc(j.discountReason)+')':''}</span><span>-${money2(discount)}</span></div>`:''}
       <div class="row grand"><span>Total</span><span>${money2(total)}</span></div>
     </div>
     <div style="margin-top:16px">${statusBox}</div>
     ${j.customerNote?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Note:</strong> ${tEsc(j.customerNote)}</div>`:''}
-    ${j.techNotes?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Notes:</strong> ${j.techNotes}</div>`:''}
-    <div class="inv-foot">Thank you for your business! We\u2019d love a review:<br><span class="mono" style="color:var(--ink-900);word-break:break-all">${SETTINGS.googleReviewUrl}</span></div>
+    ${j.techNotes?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Notes:</strong> ${esc(j.techNotes)}</div>`:''}
+    <div class="inv-foot">Thank you for your business! We\u2019d love a review:<br><span class="mono" style="color:var(--ink-900);word-break:break-all">${esc(SETTINGS.googleReviewUrl)}</span></div>
   </div>
   <div class="sheet-foot no-print"><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="window.print()"><i class="ti ti-printer"></i> Print / Save as PDF</button></div>`);
 }

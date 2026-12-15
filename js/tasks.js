@@ -2,8 +2,8 @@
    TASKS — personal to-do list (text + optional date/time + optional customer)
    Surfaces overdue & today items on the Dashboard.
    ============================================================ */
-function tEsc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function tAttr(s){return String(s||'').replace(/"/g,'&quot;');}
+function tEsc(s){return esc(s||'');}
+function tAttr(s){return esc(s||'');}
 
 function taskState(t){
   const today=dOff(0);
@@ -14,7 +14,7 @@ function taskState(t){
 }
 function taskBadge(t){
   const st=taskState(t);
-  if(st==='overdue'){const d=Math.round((new Date(dOff(0))-new Date(t.date))/86400000);return['badge-red','Overdue '+d+'d'];}
+  if(st==='overdue'){const d=daysBetween(dOff(0),t.date);return['badge-red','Overdue '+d+'d'];}
   if(st==='today')return['badge-amber','Today'];
   if(st==='upcoming')return['badge-ink',fmtDate(t.date)];
   return['badge-outline','No date'];

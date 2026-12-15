@@ -19,7 +19,7 @@ function emailCustomerName(job,cust){return [cust.firstName,cust.lastName].filte
 function invoiceNumber(job){return 'KV-'+(job.date||'').replace(/-/g,'')+'-'+String(job.id).padStart(3,'0');}
 
 async function sendEmail({to,subject,html,text,attachments}){
-  const {data,error}=await supabaseBrowser.functions.invoke('send-email',{body:{to,subject,html,text,attachments}});
+  const {data,error}=await supabaseBrowser.functions.invoke('send-email',{body:{to:String(to||'').trim(),subject,html,text,attachments}});
   if(error){
     let msg=error.message;
     try{const b=await error.context.json();if(b&&b.error)msg=b.error;}catch(e){}
