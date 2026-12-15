@@ -66,15 +66,18 @@ async function sendCompletedEmail(job,cust){
   });
 }
 
-/* kind: 'confirmation' | 'completed'. Returns true if the email went out. */
+/* kind: 'confirmation' | 'completed'. Returns true if the email went out; on failure remembers why in LAST_EMAIL_ERROR. */
+let LAST_EMAIL_ERROR='';
 async function sendJobEmail(kind,job,cust){
-  if(!cust||!cust.email)return false;
+  LAST_EMAIL_ERROR='';
+  if(!cust||!cust.email){LAST_EMAIL_ERROR='customer has no email on file';return false;}
   try{
     if(kind==='confirmation')await sendConfirmationEmail(job,cust);
     else await sendCompletedEmail(job,cust);
     return true;
-  }catch(err){console.error('sendJobEmail error',err);return false;}
+  }catch(err){console.error('sendJobEmail error',err);LAST_EMAIL_ERROR=(err&&err.message)||'unknown error';return false;}
 }
+function emailFailNote(){return LAST_EMAIL_ERROR?' \u2014 email NOT sent: '+esc(LAST_EMAIL_ERROR):'';}
 
 /* ---------- PDF receipt / invoice (mirrors the in-app invoice layout) ---------- */
 let _logoDataUrl=null;
