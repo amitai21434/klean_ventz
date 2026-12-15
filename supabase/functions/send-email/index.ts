@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     to = String(to).trim();
     if (to.toLowerCase() !== gmailUser.toLowerCase()) {
       const { data: match, error: matchErr } = await admin.from("customers").select("id").ilike("email", to.replace(/([%_\\])/g, "\\$1")).limit(1);
-      if (matchErr) return json({ error: matchErr.message }, 500);
+      if (matchErr) { console.error("send-email: customer lookup failed:", matchErr.message); return json({ error: matchErr.message }, 500); }
       if (!match || !match.length) return json({ error: "Recipient is not a customer email" }, 403);
     }
     if (replyTo && String(replyTo).toLowerCase() !== gmailUser.toLowerCase()) replyTo = undefined;
@@ -76,6 +76,8 @@ Deno.serve(async (req) => {
     });
     return json({ ok: true, messageId: info.messageId });
   } catch (err) {
+    // Logged so failures show up in the function logs (e.g. Gmail rejecting the app password)
+    console.error("send-email: SMTP send failed:", String((err as Error)?.message || err));
     return json({ error: String((err as Error)?.message || err) }, 500);
   }
 });

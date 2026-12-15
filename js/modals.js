@@ -911,7 +911,7 @@ function saveJob(btn){
         await clearCustomerReminders(custId);
         await updateCustomerFields(cust,{snoozeUntil:null});
         const emailSent=sendEmail?await sendJobEmail('confirmation',created,cust):false;
-        closeModal();toast(emailSent?'Job booked - confirmation sent':'Job booked');
+        closeModal();toast(emailSent?'Job booked - confirmation sent':'Job booked'+(sendEmail?emailFailNote():''));
         showView('jobs');
       }else{throw new Error('No job returned');}
     }catch(err){console.error('saveJob error',err);toast('Error saving job');}
@@ -1172,7 +1172,7 @@ async function completeJob(id,btn,skipEmail=false){
     if(!skipEmail)emailSent=await sendJobEmail('completed',j,cust);
     const isInv=!isPaidJob(j);
     closeModal();
-    toast(skipEmail?'Job completed — no email sent':(emailSent?(isInv?'Complete — invoice & review sent':'Complete — receipt & review sent'):'Complete — email not sent'));
+    toast(skipEmail?'Job completed — no email sent':(emailSent?(isInv?'Complete — invoice & review sent':'Complete — receipt & review sent'):'Complete'+(emailFailNote()||' — email not sent')));
     showView('jobs');showSuccessFlourish();
   }catch(err){console.error('completeJob error',err);toast('Error completing job');}
   finally{setBtnLoading(btn,false);}
