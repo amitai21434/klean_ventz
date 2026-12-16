@@ -7,6 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //
 // Body options: {} = send due reminders; {dryRun:true} = list what would send;
 // {previewJobId:N} = email that job's reminder to the business inbox only.
+// {sampleEmail:{...}} or {sampleGz:...} = send sample emails to the business inbox only (see below).
 
 const DEFAULT_TPL = "Hi {{firstName}},\n\nThis message is to remind you of your Dryer Vent Cleaning appointment tomorrow.\n\nWhen: {{dateLong}}, {{window}}\n\nKlean Ventz Dryer Vent Cleaning\n732-808-3637";
 const SUBJECT = "Reminder: your appointment tomorrow";
@@ -56,6 +57,41 @@ Deno.serve(async (req) => {
   const { data: secret } = await admin.rpc("reminder_cron_secret");
   if (!secret || req.headers.get("x-cron-secret") !== secret) return json({ error: "Forbidden" }, 403);
   const body = await req.json().catch(() => ({}));
+  // Sample emails (built by the CRM's own code) go to the business's own inbox, never to a customer.
+  // sampleGz = base64(gzip(JSON [{subject,html,text,filename,pdf}])) where pdf is base64 of the PDF with the
+  // logo bytes replaced by "@@LOGO@@"; the logo is re-inserted from the live site.
+  if (body.sampleEmail || body.sampleGz) {
+    let samples: { subject: string; html: string; text: string; attachments: { filename: string; content: string }[] }[] = [];
+    if (body.sampleEmail) samples = [body.sampleEmail];
+    else {
+      const gz = Uint8Array.from(atob(String(body.sampleGz)), (c) => c.charCodeAt(0));
+      const raw = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      const logoRes = await fetch("https://amitai21434.github.io/klean_ventz/assets/logo.jpg");
+      const logo = new Uint8Array(await logoRes.arrayBuffer());
+      const marker = new TextEncoder().encode("@@LOGO@@");
+      for (const it of JSON.parse(raw)) {
+        const pdf = Uint8Array.from(atob(it.pdf), (c) => c.charCodeAt(0));
+        let at = -1;
+        for (let i = 0; i <= pdf.length - marker.length && at < 0; i++) if (marker.every((b, k) => pdf[i + k] === b)) at = i;
+        const full = at < 0 ? pdf : new Uint8Array([...pdf.slice(0, at), ...logo, ...pdf.slice(at + marker.length)]);
+        let bin = ""; for (const b of full) bin += String.fromCharCode(b);
+        samples.push({ subject: it.subject, html: it.html, text: it.text, attachments: [{ filename: it.filename, content: btoa(bin) }] });
+      }
+    }
+    const user = (Deno.env.get("GMAIL_USER") || "").trim(), pass = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+    const t = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } });
+    const sent: unknown[] = [];
+    for (const s of samples) {
+      const atts = (s.attachments || []).map((a) => ({ filename: a.filename, content: a.content, encoding: "base64" }));
+      const sums = await Promise.all((s.attachments || []).map(async (a) => {
+        const bytes = Uint8Array.from(atob(a.content), (c) => c.charCodeAt(0));
+        return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }));
+      if (!body.dryRun) await t.sendMail({ from: `"Klean Ventz" <${user}>`, to: user, subject: `[Sample] ${String(s.subject || "")}`, text: String(s.text || ""), html: String(s.html || ""), attachments: atts });
+      sent.push({ subject: s.subject, sha256: sums, sent: !body.dryRun });
+    }
+    return json({ ok: true, sentTo: "business inbox", sent });
+  }
   const { data: settings } = await admin.from("settings").select("business_name,phone,email_tpl_reminder").eq("id", 1).maybeSingle();
   const tpl = (settings?.email_tpl_reminder || "").trim() ? settings!.email_tpl_reminder : DEFAULT_TPL;
 
