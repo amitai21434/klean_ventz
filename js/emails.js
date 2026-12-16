@@ -3,7 +3,25 @@
    "send-email" Edge Function (from the office Gmail)
    ============================================================ */
 function escHtml(v){return String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function applyTemplate(tpl,vars){return tpl.replace(/\{\{(\w+)\}\}/g,(_,k)=>vars[k]!==undefined?String(vars[k]):'');}
+/* Fill {{placeholders}}. A line whose placeholders all come out empty is left out
+   (e.g. "Technician: {{techName}}" when no worker is assigned). */
+function applyTemplate(tpl,vars){
+  const val=k=>vars[k]!==undefined&&vars[k]!==null?String(vars[k]):'';
+  return tpl.split('\n').filter(line=>{
+    const keys=[...line.matchAll(/\{\{(\w+)\}\}/g)].map(m=>m[1]);
+    return !keys.length||keys.some(k=>val(k).trim());
+  }).join('\n').replace(/\{\{(\w+)\}\}/g,(_,k)=>val(k));
+}
+/* "Wednesday, December 16, 2026" */
+function emailDateLong(ds){if(!ds)return '';return parseKey(ds).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});}
+/* arrival window from start time + job length: "2:00 – 4:00 PM" or "11:00 AM – 1:00 PM" */
+function emailWindow(time,hours){
+  if(!time)return '';
+  const [h,m]=String(time).split(':').map(Number);const start=h*60+(m||0),end=start+(Number(hours)||2)*60;
+  const part=mins=>{const hh=Math.floor(mins/60)%24,mm=mins%60;return{t:(hh%12===0?12:hh%12)+':'+String(mm).padStart(2,'0'),ap:hh<12?'AM':'PM'};};
+  const a=part(start),b=part(end);
+  return a.ap===b.ap?`${a.t} \u2013 ${b.t} ${b.ap}`:`${a.t} ${a.ap} \u2013 ${b.t} ${b.ap}`;
+}
 function tplToHtml(text){return escHtml(text).replace(/\n/g,'<br>');}
 function jobEmailSummary(job,servicesText,productsText){
   const rows=[
@@ -15,6 +33,7 @@ function jobEmailSummary(job,servicesText,productsText){
   ].filter(r=>r[1]);
   return rows.map(([k,v])=>`<tr><td style="padding:6px 12px;color:#667085">${escHtml(k)}</td><td style="padding:6px 12px;font-weight:600">${escHtml(v)}</td></tr>`).join('');
 }
+function emailFirstName(job,cust){return (cust.firstName||'').trim()||(cust.contactName||'').trim()||emailCustomerName(job,cust);}
 function emailCustomerName(job,cust){return [cust.firstName,cust.lastName].filter(Boolean).join(' ')||cust.contactName||job.customerName||'there';}
 function invoiceNumber(job){return 'KV-'+(job.date||'').replace(/-/g,'')+'-'+String(job.id).padStart(3,'0');}
 
@@ -33,10 +52,11 @@ async function sendConfirmationEmail(job,cust){
   const servicesText=(job.services||[]).map(svcName).join(', ');
   const productsText=(job.products||[]).map(svcName).join(', ');
   const customerName=emailCustomerName(job,cust);
-  const tplVars={customerName,businessName:SETTINGS.businessName,date:job.date||'',time:job.time||'',services:servicesText,products:productsText,total:job.total?'$'+job.total:'',reviewLink:SETTINGS.googleReviewUrl||'',address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
+  const tplVars={customerName,firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:servicesText,products:productsText,total:job.total?'$'+job.total:'',reviewLink:SETTINGS.googleReviewUrl||'',address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
   const tpl=SETTINGS.emailTplConfirm;
+  // a custom message is the whole email (it carries its own date/time/address lines)
   const html=tpl
-    ?`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828"><p>${tplToHtml(applyTemplate(tpl,tplVars))}</p><table style="border-collapse:collapse;margin:16px 0">${jobEmailSummary(job,servicesText,productsText)}</table></div>`
+    ?`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828"><p>${tplToHtml(applyTemplate(tpl,tplVars))}</p></div>`
     :`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828"><h2 style="margin:0 0 12px">Appointment confirmed</h2><p>Hi ${escHtml(customerName)}, your ${escHtml(SETTINGS.businessName)} appointment is confirmed.</p><table style="border-collapse:collapse;margin:16px 0">${jobEmailSummary(job,servicesText,productsText)}</table><p>If you need to make a change, reply to this email or call us.</p></div>`;
   return sendEmail({
     to:cust.email,
@@ -51,7 +71,7 @@ async function sendCompletedEmail(job,cust){
   const customerName=emailCustomerName(job,cust);
   const isInvoice=!job.payment||job.payment.includes('Invoice');
   const pdfBase64=await buildReceiptPdfBase64(job,cust);
-  const tplVars={customerName,businessName:SETTINGS.businessName,date:job.date||'',time:job.time||'',services:'',total:job.total?'$'+job.total:'',reviewLink:SETTINGS.googleReviewUrl||'',address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
+  const tplVars={customerName,firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:'',total:job.total?'$'+job.total:'',reviewLink:SETTINGS.googleReviewUrl||'',address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
   const tpl=SETTINGS.emailTplReceipt;
   const reviewBtn=`<p><a href="${escHtml(SETTINGS.googleReviewUrl)}" style="display:inline-block;background:#101828;color:white;padding:10px 14px;border-radius:6px;text-decoration:none">Leave a review</a></p>`;
   const html=tpl

@@ -460,8 +460,11 @@ function renderEmailTemplates(){
   const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const vars=[
     ['{{customerName}}','The customer\'s full name'],
+    ['{{firstName}}','The customer\'s first name (or company contact)'],
     ['{{date}}','Date of the appointment'],
+    ['{{dateLong}}','Full date, e.g. Wednesday, December 16, 2026'],
     ['{{time}}','Time of the appointment'],
+    ['{{window}}','Arrival window, e.g. 2:00 \u2013 4:00 PM'],
     ['{{services}}','Services that were booked'],
     ['{{address}}','The service address'],
     ['{{techName}}','The technician\'s name'],
@@ -472,7 +475,7 @@ function renderEmailTemplates(){
   ];
   return `<div class="card">
     <div class="section-title"><i class="ti ti-mail-cog"></i> Email templates</div>
-    <p class="hint" style="margin-bottom:16px">Write your own message for each email. Copy any placeholder below and paste it into your text — it gets swapped for real info before the email sends. Leave blank to use the default.</p>
+    <p class="hint" style="margin-bottom:16px">Write your own message for each email. Copy any placeholder below and paste it into your text — it gets swapped for real info before the email sends. A line whose placeholders are all empty is left out (e.g. no technician assigned). Leave blank to use the default.</p>
     <div class="tpl-ref">
       <div class="tpl-ref-title">What you can use in your messages</div>
       ${vars.map(([k,v])=>`<div class="tpl-var-row"><span class="tpl-var-code">${k}</span><span class="tpl-var-desc">${v}</span></div>`).join('')}
