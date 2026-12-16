@@ -471,7 +471,8 @@ function renderEmailTemplates(){
     ['{{businessName}}','Your company name'],
     ['{{phone}}','Your phone number'],
     ['{{reviewLink}}','Your Google review page link'],
-    ['{{total}}','Total amount charged — receipt email only'],
+    ['{{reviewButton}}','A \u201cLeave a review\u201d button linking to your Google review page — put it on its own line'],
+    ['{{total}}','Total amount charged — receipt and invoice emails only'],
   ];
   return `<div class="card">
     <div class="section-title"><i class="ti ti-mail-cog"></i> Email templates</div>
@@ -489,11 +490,19 @@ function renderEmailTemplates(){
     </div>
     <div class="tpl-section">
       <div class="tpl-section-label">
-        <strong><i class="ti ti-file-invoice" style="font-size:15px;vertical-align:-2px;margin-right:3px"></i>Receipt / Invoice email</strong>
+        <strong><i class="ti ti-receipt" style="font-size:15px;vertical-align:-2px;margin-right:3px"></i>Receipt email (paid)</strong>
+        <span class="tpl-badge tpl-badge-green">PDF receipt attached automatically</span>
+      </div>
+      <p class="tpl-note"><i class="ti ti-info-circle" style="font-size:13px"></i> Sent when a job is completed with a payment recorded (cash, card, check…).</p>
+      <textarea class="tpl-area" id="tpl-receipt" placeholder="Leave blank to use the default receipt message">${esc(SETTINGS.emailTplReceipt)}</textarea>
+    </div>
+    <div class="tpl-section">
+      <div class="tpl-section-label">
+        <strong><i class="ti ti-file-invoice" style="font-size:15px;vertical-align:-2px;margin-right:3px"></i>Invoice email (unpaid)</strong>
         <span class="tpl-badge tpl-badge-green">PDF invoice attached automatically</span>
       </div>
-      <p class="tpl-note"><i class="ti ti-info-circle" style="font-size:13px"></i> You write the message. The PDF invoice is generated and attached for you.</p>
-      <textarea class="tpl-area" id="tpl-receipt" placeholder="e.g. Hi {{customerName}}, thank you for choosing {{businessName}}! Please find your invoice attached. Total: {{total}}.">${esc(SETTINGS.emailTplReceipt)}</textarea>
+      <p class="tpl-note"><i class="ti ti-info-circle" style="font-size:13px"></i> Sent when a job is completed with no payment, or payment set to Invoice.</p>
+      <textarea class="tpl-area" id="tpl-invoice" placeholder="Leave blank to use the default invoice message">${esc(SETTINGS.emailTplInvoice)}</textarea>
     </div>
     <button class="btn btn-primary" onclick="saveEmailTemplates(this)"><i class="ti ti-check"></i> Save templates</button>
   </div>`;
@@ -502,6 +511,7 @@ async function saveEmailTemplates(btn){
   const payload={
     emailTplConfirm:document.getElementById('tpl-confirm').value,
     emailTplReceipt:document.getElementById('tpl-receipt').value,
+    emailTplInvoice:document.getElementById('tpl-invoice').value,
   };
   setBtnLoading(btn,true,'Saving…');
   try{

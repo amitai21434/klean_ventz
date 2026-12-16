@@ -66,24 +66,25 @@ async function sendConfirmationEmail(job,cust){
   });
 }
 
-/* job completed — one email with the PDF receipt/invoice attached + review request */
+/* job completed — receipt (paid) or invoice (unpaid) email, PDF attached.
+   Used when the matching template in Settings is left blank. */
+const DEFAULT_TPL_RECEIPT="Hi {{firstName}},\n\nThank you for your business!\n\nYour receipt is attached.\n\nIf you have a moment, we'd greatly appreciate a Google review. It means a lot to a small business like ours.\n\n{{reviewButton}}";
+const DEFAULT_TPL_INVOICE="Hi {{firstName}},\n\nThank you for your business!\n\nYour invoice is attached.\n\nPayment options:\nZelle: office@kleanventz.com\nChecks can be mailed to: PO Box 1062, Jackson, NJ 08527\n\nIf you have a moment, we'd greatly appreciate a Google review. It means a lot to a small business like ours.\n\n{{reviewButton}}";
+function reviewButtonHtml(url){return `<a href="${escHtml(url)}" style="display:inline-block;background:#101828;color:#ffffff;padding:11px 18px;border-radius:6px;text-decoration:none;font-weight:600">Leave a review</a>`;}
+function completedEmailParts(job,cust){
+  const isInvoice=!isPaidJob(job);
+  const reviewUrl=(SETTINGS.googleReviewUrl||'').trim();
+  const tpl=((isInvoice?SETTINGS.emailTplInvoice:SETTINGS.emailTplReceipt)||'').trim()?(isInvoice?SETTINGS.emailTplInvoice:SETTINGS.emailTplReceipt):(isInvoice?DEFAULT_TPL_INVOICE:DEFAULT_TPL_RECEIPT);
+  const vars={customerName:emailCustomerName(job,cust),firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:'',total:job.total?'$'+job.total:'',reviewLink:reviewUrl,address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
+  const MARK='\u0001REVIEW\u0001';
+  const html=`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828">${tplToHtml(applyTemplate(tpl,{...vars,reviewButton:reviewUrl?MARK:''})).replace(MARK,reviewButtonHtml(reviewUrl))}</div>`;
+  const text=applyTemplate(tpl,{...vars,reviewButton:reviewUrl?'Leave a review: '+reviewUrl:''});
+  return {isInvoice,subject:`${isInvoice?'Invoice':'Receipt'} - ${SETTINGS.businessName}`,html,text};
+}
 async function sendCompletedEmail(job,cust){
-  const customerName=emailCustomerName(job,cust);
-  const isInvoice=!job.payment||job.payment.includes('Invoice');
+  const {subject,html,text}=completedEmailParts(job,cust);
   const pdfBase64=await buildReceiptPdfBase64(job,cust);
-  const tplVars={customerName,firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:'',total:job.total?'$'+job.total:'',reviewLink:SETTINGS.googleReviewUrl||'',address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
-  const tpl=SETTINGS.emailTplReceipt;
-  const reviewBtn=`<p><a href="${escHtml(SETTINGS.googleReviewUrl)}" style="display:inline-block;background:#101828;color:white;padding:10px 14px;border-radius:6px;text-decoration:none">Leave a review</a></p>`;
-  const html=tpl
-    ?`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828"><p>${tplToHtml(applyTemplate(tpl,tplVars))}</p></div>`
-    :`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828"><h2 style="margin:0 0 12px">Thanks for choosing ${escHtml(SETTINGS.businessName)}!</h2><p>Hi ${escHtml(customerName)}, your job on ${escHtml(job.date||'')} is complete. Your ${isInvoice?'invoice':'receipt'} is attached as a PDF.</p><p>${isInvoice?'Please contact us to arrange payment if you have not already done so.':'Payment received. Thank you.'}</p><p>If you were happy with the service, we would really appreciate a quick Google review:</p>${reviewBtn}</div>`;
-  return sendEmail({
-    to:cust.email,
-    subject:`${isInvoice?'Invoice':'Receipt'} - ${SETTINGS.businessName}`,
-    html,
-    text:tpl?applyTemplate(tpl,tplVars):`Your ${SETTINGS.businessName} job is complete. Total: ${job.total?'$'+job.total:''}. Review link: ${SETTINGS.googleReviewUrl}`,
-    attachments:[{filename:`${invoiceNumber(job)}.pdf`,content:pdfBase64}]
-  });
+  return sendEmail({to:cust.email,subject,html,text,attachments:[{filename:`${invoiceNumber(job)}.pdf`,content:pdfBase64}]});
 }
 
 /* kind: 'confirmation' | 'completed'. Returns true if the email went out; on failure remembers why in LAST_EMAIL_ERROR. */
