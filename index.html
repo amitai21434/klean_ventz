@@ -1,12 +1,19 @@
-﻿﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Klean Ventz">
+<meta name="theme-color" content="#F4F2EC">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <title>Klean Ventz CRM</title>
 <link rel="icon" type="image/jpeg" href="assets/logo.jpg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
-<link rel="stylesheet" href="css/app.css?v=35">
+<link rel="stylesheet" href="css/app.css?v=36">
 </head>
 <body>
 <div id="app-loader">
@@ -85,15 +92,18 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="js/auth.js?v=35"></script>
-<script src="js/db.js?v=35"></script>
-<script src="js/emails.js?v=35"></script>
-<script src="js/data.js?v=35"></script>
-<script src="js/views.js?v=35"></script>
-<script src="js/leadsources.js?v=35"></script>
-<script src="js/tasks.js?v=35"></script>
-<script src="js/modals.js?v=35"></script>
+<script src="js/auth.js?v=36"></script>
+<script src="js/db.js?v=36"></script>
+<script src="js/emails.js?v=36"></script>
+<script src="js/data.js?v=36"></script>
+<script src="js/views.js?v=36"></script>
+<script src="js/leadsources.js?v=36"></script>
+<script src="js/tasks.js?v=36"></script>
+<script src="js/modals.js?v=36"></script>
 <script>
+  // keep the app at a fixed zoom, like a native app (iOS ignores user-scalable=no)
+  ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});
   (async function init(){
     const authed=await initializeAuth();
     if(!authed)return;
