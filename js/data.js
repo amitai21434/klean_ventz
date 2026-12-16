@@ -359,7 +359,8 @@ function seedSourceHistory(custArr,jobsArr,svcArr,prdArr,startId,weights,tag){
   if(tag!=='mw')nextCustId=Math.max(nextCustId,cid);
   return id;
 }
-async function loadData() {
+async function loadData(opts) {
+  const silent=!!(opts&&opts.silent);
   try {
     const [allCustomers, allJobs, allServices, allProducts, allTasks, allReminders, leadRows] = await Promise.all([
       dbList('customers'),
@@ -411,10 +412,12 @@ async function loadData() {
     if(banner)banner.classList.remove('show');
 
     // re-render UI now that data is populated
+    if(silent){refreshCurrentView();return;}
     try { updateLocUI(); } catch(e) { /* ignore if called before DOM ready */ }
     try { showView(currentView || 'dashboard'); } catch(e) { /* ignore if called before DOM ready */ }
   } catch (err) {
     console.error('loadData error', err);
+    if (silent) return;
     if (typeof toast === 'function') toast('Error loading data from server');
     const banner=document.getElementById('conn-banner');
     if(banner)banner.classList.add('show');
@@ -425,4 +428,71 @@ async function retryLoadData(){
   if(btn){btn.disabled=true;btn.textContent='Retrying…';}
   await loadData();
   if(btn){btn.disabled=false;btn.textContent='Retry';}
+}
+
+/* ---------------------------------------------------------- LIVE SYNC
+   Changes made on any phone or computer show up everywhere without a refresh.
+   Supabase Realtime tells us when a table changes; we then re-read the data
+   and redraw the page — but never while a popup is open or someone is typing,
+   so nothing is yanked out from under the user. */
+const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings'];
+let RT_CHANNEL=null,RT_WAS_SUBSCRIBED=false;
+let DATA_STALE=false,VIEW_STALE=false,SYNC_RUNNING=false,SYNC_AGAIN=false,SYNC_TIMER=null,HIDDEN_AT=0;
+function modalIsOpen(){const m=document.getElementById('modal');return !!(m&&m.innerHTML.trim());}
+function userIsTyping(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#content'));}
+function navIsOpen(){const a=document.getElementById('app');return !!(a&&a.classList.contains('nav-open'));}
+/* redraw the page the user is on, keeping their scroll spot and customer search */
+function refreshCurrentView(){
+  // settings holds unsaved form fields; it is redrawn next time it is opened
+  if(currentView==='settings'||modalIsOpen()||userIsTyping()||navIsOpen()){VIEW_STALE=true;return;}
+  VIEW_STALE=false;
+  const content=document.getElementById('content');if(!content)return;
+  const top=content.scrollTop;
+  const q=document.getElementById('cust-search')?.value||'';
+  try{updateBrandUI();showView(currentView||'dashboard');}catch(e){console.error('refresh view error',e);return;}
+  content.scrollTop=top;
+  const s=document.getElementById('cust-search');
+  if(s&&q){s.value=q;filterCustomerRows(q);}
+}
+/* re-read everything from the database (in the background) */
+async function syncFromServer(){
+  if(modalIsOpen()){DATA_STALE=true;return;}
+  if(SYNC_RUNNING){SYNC_AGAIN=true;return;}
+  SYNC_RUNNING=true;DATA_STALE=false;
+  try{await loadData({silent:true});}
+  finally{
+    SYNC_RUNNING=false;
+    if(SYNC_AGAIN){SYNC_AGAIN=false;syncFromServer();}
+  }
+}
+function scheduleSync(){clearTimeout(SYNC_TIMER);SYNC_TIMER=setTimeout(syncFromServer,400);}
+/* called when a popup closes: show the edits right away, pull in anything that changed meanwhile */
+function afterModalClosed(){
+  setTimeout(()=>{
+    if(modalIsOpen())return; // another popup opened straight away; wait for that one
+    if(DATA_STALE)syncFromServer();
+    else refreshCurrentView();
+  },0);
+}
+function startLiveSync(){
+  if(RT_CHANNEL||!supabaseBrowser)return;
+  RT_CHANNEL=supabaseBrowser.channel('crm-live');
+  RT_TABLES.forEach(t=>RT_CHANNEL.on('postgres_changes',{event:'*',schema:'public',table:t},scheduleSync));
+  RT_CHANNEL.subscribe(status=>{
+    if(status==='SUBSCRIBED'){
+      // after a dropped connection, catch up on anything missed while offline
+      if(RT_WAS_SUBSCRIBED)scheduleSync();
+      RT_WAS_SUBSCRIBED=true;
+    }
+  });
+  // phones pause pages in the background: catch up when the app is opened again
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){HIDDEN_AT=Date.now();return;}
+    if(HIDDEN_AT&&Date.now()-HIDDEN_AT>5000)scheduleSync();
+  });
+  window.addEventListener('online',scheduleSync);
+  // a redraw that waited for typing to finish
+  document.addEventListener('focusout',()=>{
+    setTimeout(()=>{if(VIEW_STALE&&!userIsTyping())refreshCurrentView();},50);
+  });
 }
