@@ -197,7 +197,6 @@ async function buildReceiptPdfBase64(job,cust){
     doc.text(lines,LX+lw,y);y+=lines.length*11+8;
   };
   if(job.customerNote)note('Note:',job.customerNote);
-  if(job.techNotes)note('Notes:',job.techNotes);
 
   return doc.output('datauristring').split(',')[1];
 }

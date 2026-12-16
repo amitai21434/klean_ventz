@@ -1320,8 +1320,6 @@ function openInvoice(id){
     </div>
     <div style="margin-top:16px">${statusBox}</div>
     ${j.customerNote?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Note:</strong> ${tEsc(j.customerNote)}</div>`:''}
-    ${j.techNotes?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Notes:</strong> ${esc(j.techNotes)}</div>`:''}
-    <div class="inv-foot">Thank you for your business! We\u2019d love a review:<br><span class="mono" style="color:var(--ink-900);word-break:break-all">${esc(SETTINGS.googleReviewUrl)}</span></div>
   </div>
   <div class="sheet-foot no-print"><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="window.print()"><i class="ti ti-printer"></i> Print / Save as PDF</button></div>`);
 }
