@@ -199,10 +199,5 @@ async function buildReceiptPdfBase64(job,cust){
   if(job.customerNote)note('Note:',job.customerNote);
   if(job.techNotes)note('Notes:',job.techNotes);
 
-  // footer
-  y+=10;hline(LX,RX,y,C.line);y+=16;
-  font('helvetica','normal',9,C.ink500);doc.text("Thank you for your business! We'd love a review:",LX+FULLW/2,y,{align:'center'});
-  y+=12;font('courier','normal',9,C.ink900);doc.text(SETTINGS.googleReviewUrl||'',LX+FULLW/2,y,{align:'center'});
-
   return doc.output('datauristring').split(',')[1];
 }
