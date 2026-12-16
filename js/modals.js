@@ -50,7 +50,7 @@ function openWorkerHistory(userId){
    MODALS — flows + infra
    ============================================================ */
 function showModal(html,cls){document.getElementById('modal').innerHTML=`<div class="scrim" onclick="bgClose(event)"><div class="sheet${cls?' '+cls:''}">${html}</div></div>`;document.body.style.overflow='hidden';}
-function closeModal(){hideAddrSug();document.getElementById('modal').innerHTML='';document.body.style.overflow='';closeSjJobPop();}
+function closeModal(){hideAddrSug();document.getElementById('modal').innerHTML='';document.body.style.overflow='';closeSjJobPop();if(typeof afterModalClosed==='function')afterModalClosed();}
 function bgClose(e){if(e.target.classList.contains('scrim'))closeModal();}
 function toast(msg){const el=document.getElementById('toast');el.innerHTML='<i class="ti ti-check"></i>'+msg;el.classList.add('show');clearTimeout(window.__t);window.__t=setTimeout(()=>el.classList.remove('show'),3400);}
 function headX(title,sub){return `<div class="sheet-head"><div><div class="sheet-title">${title}</div>${sub?`<div class="sheet-sub">${sub}</div>`:''}</div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>`;}
@@ -117,7 +117,7 @@ function showMapsChooser(evt,address){
 
 /* nav drawer (mobile) */
 function toggleNav(){document.getElementById('app').classList.toggle('nav-open');}
-function closeNav(){document.getElementById('app').classList.remove('nav-open');}
+function closeNav(){const a=document.getElementById('app');const was=a.classList.contains('nav-open');a.classList.remove('nav-open');if(was&&VIEW_STALE)setTimeout(refreshCurrentView,0);}
 
 /* ---------------------------------------------------------- LOG CALL OUTCOME */
 function openLogOutcome(custId,reminderId){
