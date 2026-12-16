@@ -436,7 +436,7 @@ async function retryLoadData(){
    and redraw the page — but never while a popup is open or someone is typing,
    so nothing is yanked out from under the user. */
 const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings'];
-let RT_CHANNEL=null,RT_WAS_SUBSCRIBED=false;
+let RT_CHANNEL=null,RT_WAS_SUBSCRIBED=false,RT_LIVE=false;
 let DATA_STALE=false,VIEW_STALE=false,SYNC_RUNNING=false,SYNC_AGAIN=false,SYNC_TIMER=null,HIDDEN_AT=0;
 function modalIsOpen(){const m=document.getElementById('modal');return !!(m&&m.innerHTML.trim());}
 function userIsTyping(){const a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#content'));}
@@ -470,6 +470,7 @@ function scheduleSync(){clearTimeout(SYNC_TIMER);SYNC_TIMER=setTimeout(syncFromS
 function afterModalClosed(){
   setTimeout(()=>{
     if(modalIsOpen())return; // another popup opened straight away; wait for that one
+    if(UPDATE_READY&&reloadForUpdate())return;
     if(DATA_STALE)syncFromServer();
     else refreshCurrentView();
   },0);
@@ -479,20 +480,59 @@ function startLiveSync(){
   RT_CHANNEL=supabaseBrowser.channel('crm-live');
   RT_TABLES.forEach(t=>RT_CHANNEL.on('postgres_changes',{event:'*',schema:'public',table:t},scheduleSync));
   RT_CHANNEL.subscribe(status=>{
-    if(status==='SUBSCRIBED'){
+    RT_LIVE=status==='SUBSCRIBED';
+    if(RT_LIVE){
       // after a dropped connection, catch up on anything missed while offline
       if(RT_WAS_SUBSCRIBED)scheduleSync();
       RT_WAS_SUBSCRIBED=true;
     }
   });
+  // safety net: if the live connection is down, check for changes every minute
+  setInterval(()=>{if(!RT_LIVE&&!document.hidden)syncFromServer();},60000);
   // phones pause pages in the background: catch up when the app is opened again
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){HIDDEN_AT=Date.now();return;}
-    if(HIDDEN_AT&&Date.now()-HIDDEN_AT>5000)scheduleSync();
+    if(HIDDEN_AT&&Date.now()-HIDDEN_AT>5000){scheduleSync();checkForAppUpdate();}
   });
   window.addEventListener('online',scheduleSync);
   // a redraw that waited for typing to finish
   document.addEventListener('focusout',()=>{
-    setTimeout(()=>{if(VIEW_STALE&&!userIsTyping())refreshCurrentView();},50);
+    setTimeout(()=>{
+      if(UPDATE_READY&&reloadForUpdate())return;
+      if(VIEW_STALE&&!userIsTyping())refreshCurrentView();
+    },50);
   });
+  checkForAppUpdate();
+  setInterval(()=>{if(!document.hidden)checkForAppUpdate();},5*60000);
+}
+
+/* ---------------------------------------------------------- APP UPDATES
+   Phones (especially home-screen shortcuts) can keep running an old copy of the
+   app. Check the live site for a newer version and reload into it, at a moment
+   that won't lose anything the user is doing. */
+let UPDATE_READY=null;
+function loadedAppVersion(){
+  const el=document.querySelector('script[src*="js/data.js"]');
+  const m=el&&el.getAttribute('src').match(/[?&]v=(\w+)/);
+  return m?m[1]:'';
+}
+async function checkForAppUpdate(){
+  try{
+    const res=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});
+    if(!res.ok)return;
+    const m=(await res.text()).match(/js\/data\.js\?v=(\w+)/);
+    const live=m&&m[1],mine=loadedAppVersion();
+    if(!live||!mine||live===mine)return;
+    // don't loop if the site is still rolling out
+    if(sessionStorage.getItem('crm_update_tried')===live)return;
+    UPDATE_READY=live;
+    reloadForUpdate();
+  }catch(e){/* offline: try again later */}
+}
+function reloadForUpdate(){
+  if(!UPDATE_READY||modalIsOpen()||userIsTyping()||currentView==='settings')return false;
+  sessionStorage.setItem('crm_update_tried',UPDATE_READY);
+  // a new address makes the phone fetch the page fresh instead of its saved copy
+  location.replace(location.pathname+'?v='+UPDATE_READY+location.hash);
+  return true;
 }
