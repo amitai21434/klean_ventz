@@ -314,6 +314,7 @@ textarea{resize:vertical;min-height:76px;line-height:1.5}
   background:var(--surface);border:1px solid var(--line-2);
   border-radius:var(--r-ctl);box-shadow:var(--sh-pop);overflow:hidden;
 }
+.addr-ac-pop{position:fixed;right:auto;z-index:10050;max-height:280px;overflow-y:auto}
 .addr-suggestion{padding:10px 13px;cursor:pointer;border-bottom:1px solid var(--line);transition:background .1s}
 .addr-suggestion:last-child{border-bottom:none}
 .addr-suggestion:hover{background:var(--surface-3)}
