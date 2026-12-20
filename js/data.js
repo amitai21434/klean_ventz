@@ -225,6 +225,15 @@ function buildMidwest(){
 }
 
 /* ---- name / lookup helpers ---- */
+/* the two business lines a customer may have called in on */
+const CALL_LINES=['929','732'];
+function callLineBadge(c,cls){
+  const l=c&&c.calledLine;if(!CALL_LINES.includes(l))return '';
+  return `<span class="badge line-badge line-${l}${cls?' '+cls:''}" title="They called our ${l} line — call them back from our ${l} line"><i class="ti ti-phone-outgoing"></i> Call from our ${l}</span>`;
+}
+function callLineSelect(id,val,onchange){
+  return `<select id="${id}"${onchange?` onchange="${onchange}"`:''}><option value="">Not set</option>${CALL_LINES.map(l=>`<option value="${l}" ${val===l?'selected':''}>Our ${l} line</option>`).join('')}</select>`;
+}
 function nameOf(c){return ((c.firstName||'')+' '+(c.lastName||'')).trim()||c.contactName||'Customer';}
 function initials(c){return (((c.firstName||c.contactName||'?')[0]||'')+((c.lastName||'')[0]||'')).toUpperCase();}
 function hasScheduledJob(id){return jobs.some(j=>j.customerId===id&&j.status==='scheduled');}
