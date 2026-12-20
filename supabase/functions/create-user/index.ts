@@ -18,8 +18,8 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: caller, error: callerErr } = await admin.auth.getUser(token);
   if (callerErr || !caller?.user) return json({ error: "Sign in required" }, 401);
-  const { data: profile } = await admin.from("users").select("role").eq("id", caller.user.id).single();
-  if (!profile || profile.role !== "owner") return json({ error: "Owner access required" }, 403);
+  const { data: profile } = await admin.from("users").select("role,active").eq("id", caller.user.id).single();
+  if (!profile || profile.role !== "owner" || !profile.active) return json({ error: "Owner access required" }, 403);
 
   const body = await req.json().catch(() => ({}));
   const email = String(body.email || "").trim();
@@ -28,13 +28,16 @@ Deno.serve(async (req) => {
   const name = String(body.name || "");
   if (!email || !password) return json({ error: "Email and password are required" }, 400);
   if (!["owner", "technician"].includes(role)) return json({ error: "Invalid role" }, 400);
+  const SECTIONS = ["customers", "jobs", "tasks", "leadsources", "invoices", "financials", "catalog"];
+  const permissions = role === "owner" ? [] : (Array.isArray(body.permissions) ? [...new Set(body.permissions.map(String))] : ["customers", "jobs", "tasks"]);
+  if (permissions.some((p) => !SECTIONS.includes(p))) return json({ error: "Invalid sections" }, 400);
 
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email, password, email_confirm: true, user_metadata: { name, role },
   });
   if (createErr) return json({ error: createErr.message }, 400);
 
-  const { data, error } = await admin.from("users").upsert([{ id: created.user.id, email, role, name }]).select("id,email,role,name").single();
+  const { data, error } = await admin.from("users").upsert([{ id: created.user.id, email, role, name, permissions, active: true }]).select("id,email,role,name,active,permissions").single();
   if (error) return json({ error: error.message }, 500);
   return json(data);
 });

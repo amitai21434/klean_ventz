@@ -10,6 +10,21 @@ let currentProfile=null;
 
 function isOwner(){return currentProfile&&currentProfile.role==='owner';}
 function isTechnician(){return currentProfile&&currentProfile.role==='technician';}
+/* Sections an owner can turn on per user. The database enforces the same keys. */
+const PERM_SECTIONS=[
+  ['customers','Customers','Customer list, contact info, notes'],
+  ['jobs','Jobs & Calendar','Schedule, edit and complete jobs (includes job prices)'],
+  ['tasks','Tasks','Their own to-do list'],
+  ['leadsources','Lead Sources','Where customers come from'],
+  ['invoices','Invoices & Receipts','Every invoice and receipt sent'],
+  ['financials','Financials','Revenue, cost and profit totals'],
+  ['catalog','Services & Products','Prices and costs of what you sell'],
+];
+function hasPerm(key){
+  if(!currentProfile||currentProfile.active===false)return false;
+  if(currentProfile.role==='owner')return true;
+  return (currentProfile.permissions||[]).includes(key);
+}
 
 function renderLogin(){
   const inp='width:100%;padding:10px 12px;border:1px solid #DAD5CB;border-radius:10px;font-size:14px;color:#1A1815;font-family:inherit;outline:none;box-sizing:border-box;background:#fff';
@@ -36,6 +51,7 @@ function renderLogin(){
 async function loadProfile(user){
   const {data,error}=await supabaseBrowser.from('users').select('*').eq('id',user.id).single();
   if(error)throw error;
+  if(data&&data.active===false){const e=new Error('deactivated');e.deactivated=true;throw e;}
   return data;
 }
 
@@ -52,7 +68,7 @@ async function initializeAuth(){
     await supabaseBrowser.auth.signOut();
     renderLogin();
     const msg=document.getElementById('auth-msg');
-    if(msg)msg.textContent='No CRM user profile found for this login.';
+    if(msg)msg.textContent=err&&err.deactivated?'This account has been deactivated.':'No CRM user profile found for this login.';
     return false;
   }
   applyRoleUI();
@@ -65,14 +81,15 @@ async function signIn(){
   const msg=document.getElementById('auth-msg');
   if(!email||!password){if(msg)msg.textContent='Enter your email and password.';return;}
   const {data,error}=await supabaseBrowser.auth.signInWithPassword({email,password});
-  if(error){if(msg)msg.textContent=error.message;return;}
+  if(error){if(msg)msg.textContent=/banned/i.test(error.message||'')?'This account has been deactivated.':error.message;return;}
   currentUser=data.user;
   try{
     currentProfile=await loadProfile(currentUser);
     window.location.reload();
   }catch(err){
     console.error('signIn profile error',err);
-    if(msg)msg.textContent='Signed in, but no CRM user profile exists.';
+    if(err&&err.deactivated)await supabaseBrowser.auth.signOut();
+    if(msg)msg.textContent=err&&err.deactivated?'This account has been deactivated.':'Signed in, but no CRM user profile exists.';
   }
 }
 
@@ -84,21 +101,24 @@ async function signOut(){
 function applyRoleUI(){
   document.body.classList.toggle('role-owner',!!isOwner());
   document.body.classList.toggle('role-technician',!!isTechnician());
-  const restricted=['leadsources','invoices','financials','catalog','workers'];
-  restricted.forEach(v=>{const el=document.getElementById('nav-'+v);if(el)el.style.display=isOwner()?'':'none';});
-  const mypayEl=document.getElementById('nav-mypay');if(mypayEl)mypayEl.style.display=isTechnician()?'':'none';
+  ['customers','jobs','calendar','tasks','leadsources','invoices','financials','catalog','users'].forEach(v=>{
+    const el=document.getElementById('nav-'+v);if(el)el.style.display=canView(v)?'':'none';
+  });
+  const anyBusiness=['leadsources','invoices','financials','catalog','users'].some(canView);
   document.querySelectorAll('.nav-label').forEach(label=>{
-    if(label.textContent.trim()==='Business')label.style.display=isOwner()?'':'none';
+    if(label.textContent.trim()==='Business')label.style.display=anyBusiness?'':'none';
   });
   const loc=document.querySelector('.loc-switch');if(loc)loc.style.display=isOwner()?'':'none';
   const sub=document.getElementById('brand-sub');if(sub)sub.style.display=isOwner()?'':'none';
   const actions=document.getElementById('topbar-actions');
   if(actions&&!document.getElementById('auth-user-chip')){
-    actions.insertAdjacentHTML('afterend',`<div id="auth-user-chip" style="display:flex;align-items:center;gap:8px;margin-left:10px"><span class="badge badge-ink">${currentProfile?.name||currentProfile?.email||''}</span><button class="btn btn-sm" onclick="signOut()"><i class="ti ti-logout"></i> Sign out</button></div>`);
+    actions.insertAdjacentHTML('afterend',`<div id="auth-user-chip" style="display:flex;align-items:center;gap:8px;margin-left:10px"><span class="badge badge-ink">${esc(currentProfile?.name||currentProfile?.email||'')}</span><button class="btn btn-sm" onclick="signOut()"><i class="ti ti-logout"></i> Sign out</button></div>`);
   }
 }
 
 function canView(v){
-  if(v==='mypay')return isTechnician();
-  return isOwner()||!['leadsources','invoices','financials','catalog','workers'].includes(v);
+  if(v==='dashboard'||v==='settings')return true;
+  if(v==='users')return !!isOwner();
+  if(v==='calendar')return hasPerm('jobs');
+  return hasPerm(v);
 }
