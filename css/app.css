@@ -964,3 +964,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 .exp-swatch{width:12px;height:12px;border-radius:3px;display:inline-block;flex-shrink:0}
 .exp-cat{display:inline-flex;gap:8px;align-items:center}
 @media (max-width:640px){.exp-total{align-items:flex-start}.exp-chart-body{justify-content:center}.exp-pie{width:180px;height:180px}.exp-filter-row select{min-width:0;flex:1}.exp-filter-row{width:100%}}
+
+.exp-job-sug{position:static;margin-top:6px;max-height:260px;overflow:auto}

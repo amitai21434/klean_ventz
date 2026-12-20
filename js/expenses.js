@@ -30,10 +30,30 @@ function allJobsAnyLoc(){
   return [...seen.values()];
 }
 /* "KV-20261210-012", "#12" or "12" all mean job 12 */
+function looksLikeJobNumber(v){return /^\s*(#|kv[\s-]*)?[\d\s-]+$/i.test(String(v||''));}
 function parseJobNumber(v){
   const s=String(v||'').trim();if(!s)return null;
+  if(!looksLikeJobNumber(s))return NaN;
   const m=s.match(/(\d+)\s*$/);if(!m)return NaN;
   return parseInt(m[1],10);
+}
+function allCustomersAnyLoc(){
+  const seen=new Map();
+  Object.values(typeof STORE==='object'?STORE:{}).forEach(s=>(s.customers||[]).forEach(c=>seen.set(c.id,c)));
+  (customers||[]).forEach(c=>seen.set(c.id,c));
+  return seen;
+}
+/* jobs whose customer name, company contact or address contains every typed word */
+function searchJobsByName(q){
+  const words=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length)return [];
+  const custs=allCustomersAnyLoc();
+  return allJobsAnyLoc().map(j=>{
+    const c=custs.get(j.customerId)||{};
+    const name=c.id?nameOf(c):(j.customerName||'');
+    const hay=[name,j.customerName,c.contactName,c.company,c.address].filter(Boolean).join(' ').toLowerCase();
+    return {j,c,name,hit:words.every(w=>hay.includes(w))};
+  }).filter(x=>x.hit).sort((a,b)=>a.j.date>b.j.date?-1:a.j.date<b.j.date?1:b.j.id-a.j.id).slice(0,8);
 }
 function expJobLabel(id){
   if(id==null)return '';
@@ -136,9 +156,10 @@ function openExpense(id){
       </div>
     </div>
     <div class="field"><label>Item</label><input type="text" id="ex-item" placeholder="What was bought" value="${e?esc(e.item):''}"></div>
-    <div class="field"><label>Job number <span class="optional-tag">optional</span></label>
-      <input type="text" id="ex-job" placeholder="e.g. KV-20261210-012" value="${esc(jobNo)}" oninput="expJobHint(this.value)">
-      <div class="hint" id="ex-job-hint" style="margin-top:6px">${e&&e.jobId!=null?esc(expJobLabel(e.jobId)):'Link this expense to a job by its number (as shown on the invoice).'}</div>
+    <div class="field"><label>Job <span class="optional-tag">optional</span></label>
+      <input type="text" id="ex-job" autocomplete="off" placeholder="Customer name, address or job number" value="${esc(jobNo)}" oninput="expJobHint(this.value)" onkeydown="expJobKey(event)">
+      <div class="addr-suggestions exp-job-sug" id="ex-job-sug" style="display:none"></div>
+      <div class="hint" id="ex-job-hint" style="margin-top:6px">${e&&e.jobId!=null?esc(expJobLabel(e.jobId)):EXP_JOB_HINT}</div>
     </div>
     <div class="field"><label>Receipt photo <span class="optional-tag">optional</span></label>
       ${e&&e.receiptPath?`<div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="btn btn-sm" type="button" onclick="viewReceipt(${e.id})"><i class="ti ti-photo"></i> View current receipt</button><label class="btn btn-sm" style="color:var(--red)"><input type="checkbox" id="ex-receipt-remove" style="width:auto;margin-right:6px">Remove it</label></div>`:''}
@@ -175,13 +196,38 @@ async function addExpenseCategory(btn){
   sel.innerHTML=expCatOptions(chosen);sel.value=chosen;
   inp.value='';document.getElementById('ex-newcat').style.display='none';
 }
+const EXP_JOB_HINT='Type a customer name or address and pick the job, or enter the job number from the invoice.';
 function expJobHint(v){
   const hint=document.getElementById('ex-job-hint');if(!hint)return;
+  const sug=document.getElementById('ex-job-sug');
+  if(sug){sug.style.display='none';sug.innerHTML='';}
+  if(String(v||'').trim()&&!looksLikeJobNumber(v)){
+    const hits=searchJobsByName(v);
+    hint.style.color='';
+    if(!hits.length){hint.textContent='No jobs found for that name.';hint.style.color='var(--red)';return;}
+    hint.textContent='Tap the job to link it.';
+    if(sug){
+      sug.innerHTML=hits.map(({j,c,name})=>`<div class="addr-suggestion" onmousedown="event.preventDefault()" onclick="pickExpenseJob(${j.id})"><div class="main-text">${esc(name)} \u00b7 ${fmtDate(j.date)}</div><div class="sub-text">${esc(invoiceNumber(j))}${c.address?' \u00b7 '+esc(c.address):''}${j.status&&j.status!=='completed'?' \u00b7 '+esc(j.status):''}</div></div>`).join('');
+      sug.style.display='';
+    }
+    return;
+  }
   const id=parseJobNumber(v);
-  if(id===null){hint.textContent='Link this expense to a job by its number (as shown on the invoice).';hint.style.color='';return;}
+  if(id===null){hint.textContent=EXP_JOB_HINT;hint.style.color='';return;}
   const j=Number.isNaN(id)?null:allJobsAnyLoc().find(x=>x.id===id);
   hint.textContent=j?expJobLabel(id):'No job with that number.';
   hint.style.color=j?'':'var(--red)';
+}
+function pickExpenseJob(id){
+  const j=allJobsAnyLoc().find(x=>x.id===id);if(!j)return;
+  const inp=document.getElementById('ex-job');inp.value=invoiceNumber(j);
+  expJobHint(inp.value);
+}
+function expJobKey(ev){
+  if(ev.key==='Enter'){
+    const first=document.querySelector('#ex-job-sug .addr-suggestion');
+    if(first&&document.getElementById('ex-job-sug').style.display!=='none'){ev.preventDefault();first.click();}
+  }else if(ev.key==='Escape'){const s=document.getElementById('ex-job-sug');if(s&&s.style.display!=='none'){ev.stopPropagation();s.style.display='none';}}
 }
 async function uploadReceipt(file){
   const f=file.type&&file.type.startsWith('image/')?await resizeImage(file):file;
@@ -206,6 +252,7 @@ async function saveExpense(id,btn){
   if(!item)return toast('Enter the item');
   if(!(cost>=0))return toast('Enter the cost');
   let jobId=parseJobNumber(jobRaw);
+  if(Number.isNaN(jobId)&&!looksLikeJobNumber(jobRaw))return toast('Pick the job from the list under the job box');
   if(Number.isNaN(jobId)||(jobId!==null&&!allJobsAnyLoc().some(x=>x.id===jobId)))return toast('No job with that number');
   const old=id?EXPENSES.find(x=>x.id===id):null;
   const fileInp=document.getElementById('ex-receipt');
