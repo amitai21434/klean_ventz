@@ -19,6 +19,7 @@ const PERM_SECTIONS=[
   ['invoices','Invoices & Receipts','Every invoice and receipt sent'],
   ['financials','Financials','Revenue, cost and profit totals'],
   ['catalog','Services & Products','Prices and costs of what you sell'],
+  ['expenses','Expenses','Business spending and receipt photos'],
 ];
 function hasPerm(key){
   if(!currentProfile||currentProfile.active===false)return false;
@@ -101,10 +102,10 @@ async function signOut(){
 function applyRoleUI(){
   document.body.classList.toggle('role-owner',!!isOwner());
   document.body.classList.toggle('role-technician',!!isTechnician());
-  ['customers','jobs','calendar','tasks','leadsources','invoices','financials','catalog','users'].forEach(v=>{
+  ['customers','jobs','calendar','tasks','leadsources','invoices','financials','expenses','catalog','users'].forEach(v=>{
     const el=document.getElementById('nav-'+v);if(el)el.style.display=canView(v)?'':'none';
   });
-  const anyBusiness=['leadsources','invoices','financials','catalog','users'].some(canView);
+  const anyBusiness=['leadsources','invoices','financials','expenses','catalog','users'].some(canView);
   document.querySelectorAll('.nav-label').forEach(label=>{
     if(label.textContent.trim()==='Business')label.style.display=anyBusiness?'':'none';
   });

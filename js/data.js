@@ -396,6 +396,7 @@ async function loadData(opts) {
     try{
       if(isOwner())CRM_USERS=await dbListUsers();
     }catch(e){console.error('users load error',e);window._usersErr=''+e;}
+    try{await loadExpenses();}catch(e){console.error('expenses load error',e);}
     updateBrandUI();
 
     Object.keys(LOCATIONS).forEach(loc=>{
@@ -451,7 +452,7 @@ async function retryLoadData(){
    Supabase Realtime tells us when a table changes; we then re-read the data
    and redraw the page — but never while a popup is open or someone is typing,
    so nothing is yanked out from under the user. */
-const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings','users'];
+const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings','users','expenses','expense_categories'];
 let RT_CHANNEL=null,RT_WAS_SUBSCRIBED=false,RT_LIVE=false;
 let DATA_STALE=false,VIEW_STALE=false,SYNC_RUNNING=false,SYNC_AGAIN=false,SYNC_TIMER=null,HIDDEN_AT=0;
 function modalIsOpen(){const m=document.getElementById('modal');return !!(m&&m.innerHTML.trim());}
