@@ -966,3 +966,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 @media (max-width:640px){.exp-total{align-items:flex-start}.exp-chart-body{justify-content:center}.exp-pie{width:180px;height:180px}.exp-filter-row select{min-width:0;flex:1}.exp-filter-row{width:100%}}
 
 .exp-job-sug{position:static;margin-top:6px;max-height:260px;overflow:auto}
+
+/* which business line the customer called */
+.line-badge{white-space:nowrap;font-weight:600}
+.line-badge.line-929{background:#E8F1FC;color:#1D5FAD;border-color:#BBD5F4}
+.line-badge.line-732{background:#FDEEE5;color:#A4471A;border-color:#F6C7AE}
+.line-badge-row{margin-top:4px;display:inline-flex}
+.line-on-btn{opacity:.75;font-weight:500}

@@ -84,7 +84,7 @@ function renderDashboard(){
     </div>
     <div class="card">
       <div class="eyebrow" style="margin-bottom:12px"><i class="ti ti-clock"></i> Coming up \u00b7 next 30 days</div>
-      ${upcoming.length?upcoming.map(t=>`<div class="list-row"><div style="min-width:0"><div class="lr-title">${esc(nameOf(t.customer))}</div><div class="lr-sub">${t.kind==='service'?'Service due':esc(t.reason||'Callback')}</div></div><span class="cell-mono" style="color:var(--ink-500)">${fmtDate(t.date)}</span></div>`).join(''):'<p class="hint">Nothing coming up in the next 30 days.</p>'}
+      ${upcoming.length?upcoming.map(t=>`<div class="list-row"><div style="min-width:0"><div class="lr-title">${esc(nameOf(t.customer))}</div><div class="lr-sub">${t.kind==='service'?'Service due':esc(t.reason||'Callback')}</div>${callLineBadge(t.customer,'line-badge-row')}</div><span class="cell-mono" style="color:var(--ink-500)">${fmtDate(t.date)}</span></div>`).join(''):'<p class="hint">Nothing coming up in the next 30 days.</p>'}
     </div>
   </div>`:''}`;
 }
@@ -102,7 +102,7 @@ function taskRow(t){
   const sub=t.kind==='service'?`${esc(c.phone)} \u00b7 Last cleaned ${fmtDate(c.lastService)}`:`${esc(c.phone)} \u00b7 ${esc(t.reason)}`;
   return `<div class="task-row">
     <div class="avatar" onclick="openCustomer(${c.id})" style="cursor:pointer">${initials(c)}</div>
-    <div class="task-main" onclick="openCustomer(${c.id})"><div class="task-name">${esc(nameOf(c))}${c.isCompany&&c.contactName?' <span style="color:var(--ink-400);font-weight:500">\u00b7 '+esc(c.contactName)+'</span>':''}</div><div class="task-sub">${sub}</div></div>
+    <div class="task-main" onclick="openCustomer(${c.id})"><div class="task-name">${esc(nameOf(c))}${c.isCompany&&c.contactName?' <span style="color:var(--ink-400);font-weight:500">\u00b7 '+esc(c.contactName)+'</span>':''}</div><div class="task-sub">${sub}</div>${callLineBadge(c,'line-badge-row')}</div>
     <span class="badge ${badgeClass}">${badge}</span>
     <div class="task-actions">
       <a class="btn btn-sm" href="tel:${phoneDigits}"><i class="ti ti-phone"></i> Call</a>
@@ -119,19 +119,19 @@ function renderCustomers(){
   <div class="card flush"><div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th>Account</th><th>Phone</th><th>Address</th><th>Next due</th><th>Lead source</th><th></th></tr></thead><tbody id="cust-tbody">${customers.map(custRow).join('')}</tbody></table></div></div>`;
 }
 function exportCustomersCsv(){
-  const rows=[['Name','Account type','Phone','Phone 2','Email','Address','Lead sources','Next due','Total jobs','Notes']];
-  customers.forEach(c=>rows.push([nameOf(c),c.isCompany?'Company':'Individual',c.phone||'',c.phone2||'',c.email||'',c.address||'',(c.leadSources||[]).join('; '),c.nextDue||'',c.jobs||0,c.notes||'']));
+  const rows=[['Name','Account type','Phone','Phone 2','Our line they called','Email','Address','Lead sources','Next due','Total jobs','Notes']];
+  customers.forEach(c=>rows.push([nameOf(c),c.isCompany?'Company':'Individual',c.phone||'',c.phone2||'',c.calledLine||'',c.email||'',c.address||'',(c.leadSources||[]).join('; '),c.nextDue||'',c.jobs||0,c.notes||'']));
   downloadCsv('klean-ventz-customers.csv',rows);
 }
 function custRow(c){
   const today=dOff(0);
   const ls=c.leadSources||[];
-  const s=esc(nameOf(c)+' '+(c.phone||'')+' '+(c.contactName||'')+' '+ls.join(' ')).toLowerCase();
+  const s=esc(nameOf(c)+' '+(c.phone||'')+' '+(c.contactName||'')+' '+ls.join(' ')+(c.calledLine?' '+c.calledLine+' line':'')).toLowerCase();
   const overdue=c.nextDue&&c.nextDue<today;
   return `<tr class="row-link" data-s="${s}" onclick="openCustomer(${c.id})">
     <td class="td-primary" data-label="Name"><div style="display:flex;align-items:center;gap:11px"><div class="avatar sm">${initials(c)}</div><div style="min-width:0"><div class="cell-strong">${esc(nameOf(c))}</div><div class="cell-sub truncate">${esc(c.email)}</div></div></div></td>
     <td data-label="Account">${c.isCompany?'<span class="badge badge-ink"><i class="ti ti-building"></i> Company</span>':'<span class="cell-sub">Individual</span>'}</td>
-    <td data-label="Phone" class="cell-mono">${esc(c.phone)}</td>
+    <td data-label="Phone"><div class="cell-mono">${esc(c.phone)}</div>${callLineBadge(c,'line-badge-row')}</td>
     <td data-label="Address"><span class="cell-sub truncate">${esc(c.address)}</span></td>
     <td data-label="Next due">${c.nextDue?`<span class="cell-mono" style="${overdue?'color:var(--red);font-weight:600':''}">${fmtDate(c.nextDue)}</span>`:'<span class="cell-sub">\u2014</span>'}</td>
     <td data-label="Lead source">${ls.length?`<span class="badge badge-ink">${lsEsc(ls[0])}</span>${ls.length>1?` <span class="cell-sub">+${ls.length-1}</span>`:''}`:'<span class="cell-sub">\u2014</span>'}</td>

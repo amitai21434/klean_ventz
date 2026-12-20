@@ -75,7 +75,7 @@ function closeNav(){const a=document.getElementById('app');const was=a.classList
 function openLogOutcome(custId,reminderId){
   const c=customers.find(x=>x.id===custId);if(!c)return;
   showModal(`${headX('Log call','How did the call with '+esc(nameOf(c))+' go?')}
-  <div class="sheet-body">
+  <div class="sheet-body">${callLineBadge(c)?`<div style="margin-bottom:12px">${callLineBadge(c)}</div>`:''}
     <div class="choice" onclick="logNoAnswer(${custId},${reminderId||'null'})"><i class="ti ti-phone-x lead" style="color:var(--amber)"></i><div><div class="choice-title">No answer / left voicemail</div><div class="choice-sub">Sets a follow-up reminder for one week from today</div></div></div>
     <div class="choice" style="align-items:flex-start" onclick="document.getElementById('cb-wrap').style.display='block';this.style.borderColor='var(--ink-900)'"><i class="ti ti-calendar-clock lead" style="color:var(--ink-700)"></i><div style="flex:1"><div class="choice-title">Call back later</div><div class="choice-sub">Customer asked you to reach out on a specific date</div><div id="cb-wrap" style="display:none;margin-top:11px"><div style="display:flex;gap:8px;margin-bottom:9px"><input type="date" id="cb-date" value="${addDays(dOff(0),7)}" style="flex:1"><input type="time" id="cb-time" value="" placeholder="Time (optional)" style="flex:1"></div><button class="btn btn-sm btn-primary" onclick="logCallback(${custId},${reminderId||'null'})">Set callback reminder</button></div></div></div>
     <div class="choice" onclick="closeModal();openScheduleJobForCustomer(${custId})"><i class="ti ti-calendar-check lead" style="color:var(--green)"></i><div><div class="choice-title">Ready to schedule</div><div class="choice-sub">Book the job now</div></div></div>
@@ -223,6 +223,7 @@ function openNewCustomer(){
     <div class="section-title" style="margin-top:8px">Customer</div>
     <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" id="nc-first" onblur="this.value=capName(this.value)" placeholder="Jane"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" id="nc-last" onblur="this.value=capName(this.value)" placeholder="Smith"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Phone number</label><input type="tel" id="nc-phone" placeholder="(732) 555-0000"></div><div class="field" style="margin:0"><label>Second phone <span class="optional-tag">optional</span></label><input type="tel" id="nc-phone2" placeholder="(732) 555-0001"><input type="text" id="nc-phone2-label" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
+    <div class="field"><label>Which of our numbers they called <span class="optional-tag">follow-up calls go out from this line</span></label>${callLineSelect('nc-line','')}</div>
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="nc-whatsapp"><label for="nc-whatsapp">Customer has WhatsApp</label></div>
     <div class="field"><label>Email</label><input type="email" id="nc-email" placeholder="jane@email.com"></div>
     <div class="field addr-wrap"><label>Address <span class="optional-tag">start typing for Google suggestions</span></label><input type="text" id="nc-addr" placeholder="123 Main St, City, NJ" autocomplete="off" oninput="addrAc(this)" onblur="addrAcBlur()"></div>
@@ -330,6 +331,7 @@ function readNewCustomerForm(){
     phone2: document.getElementById('nc-phone2').value,
     phone2Label: document.getElementById('nc-phone2-label').value,
     hasWhatsapp: document.getElementById('nc-whatsapp').checked,
+    calledLine: document.getElementById('nc-line').value||null,
     email: document.getElementById('nc-email').value.trim(),
     address: document.getElementById('nc-addr').value,
     additionalAddresses: addrListRead('nc-addrlist'),
@@ -414,7 +416,7 @@ function openCustomer(id){
   const sortedJobs=cJobs.sort((a,b)=>a.date>b.date?-1:1);
   showModal(`<div class="sheet-head"><div style="display:flex;align-items:center;gap:12px"><div class="avatar lg ${c.isCompany?'company':''}">${initials(c)}</div><div><div class="sheet-title">${esc(nameOf(c))}</div>${c.isCompany?`<div class="sheet-sub"><i class="ti ti-building" style="font-size:12px;vertical-align:-1px"></i> ${esc(c.contactName||'Company / landlord')}</div>`:'<div class="sheet-sub">Individual customer</div>'}</div></div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
   <div class="sheet-body">
-    <div style="display:flex;gap:9px;margin-bottom:16px"><a class="btn btn-primary" href="tel:${phoneDigits}" style="flex:1"><i class="ti ti-phone"></i> Call ${esc(c.phone)}</a><button class="btn" onclick="closeModal();openLogOutcome(${c.id},${openRem?openRem.id:'null'})"><i class="ti ti-notes"></i> Log call</button></div>
+    <div style="display:flex;gap:9px;margin-bottom:16px"><a class="btn btn-primary" href="tel:${phoneDigits}" style="flex:1"><i class="ti ti-phone"></i> Call ${esc(c.phone)}${CALL_LINES.includes(c.calledLine)?` <span class="line-on-btn">from our ${c.calledLine}</span>`:''}</a><button class="btn" onclick="closeModal();openLogOutcome(${c.id},${openRem?openRem.id:'null'})"><i class="ti ti-notes"></i> Log call</button></div>
     ${openRem?`<div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-bell"></i><div>Reminder set: <strong>${esc(openRem.reason)}</strong> \u2014 ${fmtDate(openRem.dueDate)}</div></div>`:''}
     <div class="grid3" style="margin-bottom:18px">
       <div class="stat"><div class="stat-label">Total jobs</div><div class="stat-val sm">${c.jobs||0}</div></div>
@@ -425,6 +427,7 @@ function openCustomer(id){
     <div class="section-title" ${c.isCompany?'style="margin-top:16px"':''}>Customer details</div>
     <div class="field-row"><div class="field" style="margin:0"><label>First name</label><input type="text" value="${esc(c.firstName)}" onchange="updateCust(${c.id},'firstName',this.value=capName(this.value))"></div><div class="field" style="margin:0"><label>Last name</label><input type="text" value="${esc(c.lastName)}" onchange="updateCust(${c.id},'lastName',this.value=capName(this.value))"></div></div>
     <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="tel" value="${esc(c.phone)}" onchange="updateCust(${c.id},'phone',this.value)"></div><div class="field" style="margin:0"><label>Second phone</label><input type="tel" value="${esc(c.phone2)}" onchange="updateCust(${c.id},'phone2',this.value)" placeholder="\u2014"><input type="text" value="${tEsc(c.phone2Label||'')}" onchange="updateCust(${c.id},'phone2Label',this.value)" placeholder="Name (e.g. Spouse, Work)" style="margin-top:6px;font-size:12px"></div></div>
+    <div class="field"><label>Which of our numbers they called <span class="optional-tag">follow-up calls go out from this line</span></label>${callLineSelect('cust-line-'+c.id,c.calledLine||'',`updateCust(${c.id},'calledLine',this.value||null)`)}</div>
     <div class="check-row" style="margin-bottom:14px"><input type="checkbox" id="cust-whatsapp-${c.id}" ${c.hasWhatsapp?'checked':''} onchange="updateCust(${c.id},'hasWhatsapp',this.checked)"><label for="cust-whatsapp-${c.id}">Customer has WhatsApp</label></div>
     <div class="field"><label>Email</label><input type="email" value="${esc(c.email)}" onchange="updateCust(${c.id},'email',this.value.trim())"></div>
     <div class="field"><label>Address</label><input type="text" value="${esc(c.address)}" autocomplete="off" oninput="addrAc(this)" onblur="addrAcBlur()" onchange="updateCust(${c.id},'address',this.value)"></div>
@@ -590,7 +593,7 @@ function renderSjCustInfo(){
     <i class="ti ti-user-check"></i>
     <div style="flex:1;min-width:0">
       <div style="font-weight:700;color:var(--ink-900)">${tEsc(nameOf(c))}${c.isCompany&&c.contactName?' <span class="cell-sub">\u00b7 '+tEsc(c.contactName)+'</span>':''}</div>
-      <div class="cell-sub" style="margin-top:2px">${tEsc(c.phone||'\u2014')}${c.phone2?' \u00b7 '+tEsc(c.phone2)+(c.phone2Label?' ('+tEsc(c.phone2Label)+')':''):''}</div>
+      <div class="cell-sub" style="margin-top:2px">${tEsc(c.phone||'\u2014')}${c.phone2?' \u00b7 '+tEsc(c.phone2)+(c.phone2Label?' ('+tEsc(c.phone2Label)+')':''):''} ${callLineBadge(c)}</div>
       <div class="cell-sub">${tEsc(c.address||'No address on file')}</div>
       ${c.email?`<div class="cell-sub">${tEsc(c.email)}</div>`:''}
       ${c.nextDue?`<div class="cell-sub" style="margin-top:4px">Next due ${fmtDate(c.nextDue)}</div>`:''}
@@ -909,7 +912,7 @@ function openCompleteJob(id){
   const cc=customers.find(x=>x.id===j.customerId)||{};
   showModal(`${headX('Complete job',esc(nameOf(cc)))}
   <div class="sheet-body">
-    <div class="callout callout-green" style="margin-bottom:14px"><i class="ti ti-calendar-check"></i><div><strong>${fmtDate(j.date)} \u00b7 <span id="cs-time-range">${timeRangeLabel(j.time,j.durationHours||2)}</span></strong><div style="color:var(--ink-500);margin-top:1px"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px"></i> ${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''}</div></div></div>
+    <div class="callout callout-green" style="margin-bottom:14px"><i class="ti ti-calendar-check"></i><div><strong>${fmtDate(j.date)} \u00b7 <span id="cs-time-range">${timeRangeLabel(j.time,j.durationHours||2)}</span></strong><div style="color:var(--ink-500);margin-top:1px"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px"></i> ${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''} ${callLineBadge(cc)}</div></div></div>
     <div class="field"><label>Job length <span class="optional-tag">set at booking</span></label><div class="callout callout-ink" style="padding:8px 12px;font-weight:600">${j.durationHours||2} hour${(j.durationHours||2)!==1?'s':''}</div></div>
     ${assignableWorkers().length?`<div class="field-row" style="grid-template-columns:1fr"><div class="field" style="margin:0"><label>Worker <span class="optional-tag">who did this job</span></label><select id="cs-tech"><option value="">— Not assigned —</option>${assignableWorkers().map(u=>`<option value="${tEsc(u.name||u.email)}" ${j.techName===(u.name||u.email)?'selected':''}>` + tEsc(u.name||u.email) + `</option>`).join('')}</select></div></div>`:''}
     <div class="section-title">Services performed</div>
@@ -1188,7 +1191,7 @@ function openCompletedJob(j){
       <div class="stat"><div class="stat-label">Date</div><div class="stat-val sm">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</div></div>
       <div class="stat accent-green"><div class="stat-label">Total collected</div><div class="stat-val sm">${money(j.total)}</div></div>
     </div>
-    <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''}</div></div>
+    <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''} ${callLineBadge(cc)}</div></div>
     <div style="display:grid;gap:10px;font-size:13.5px">
       <div><span class="cell-sub">Services</span><div style="font-weight:600">${esc(j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', ')||'\u2014')}</div></div>
       ${j.products.length?`<div><span class="cell-sub">Products</span><div style="font-weight:600">${esc(j.products.map(svcName).join(', '))}</div></div>`:''}
