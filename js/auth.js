@@ -84,7 +84,7 @@ async function signOut(){
 function applyRoleUI(){
   document.body.classList.toggle('role-owner',!!isOwner());
   document.body.classList.toggle('role-technician',!!isTechnician());
-  const restricted=['leadsources','financials','catalog','workers'];
+  const restricted=['leadsources','invoices','financials','catalog','workers'];
   restricted.forEach(v=>{const el=document.getElementById('nav-'+v);if(el)el.style.display=isOwner()?'':'none';});
   const mypayEl=document.getElementById('nav-mypay');if(mypayEl)mypayEl.style.display=isTechnician()?'':'none';
   document.querySelectorAll('.nav-label').forEach(label=>{
@@ -100,5 +100,5 @@ function applyRoleUI(){
 
 function canView(v){
   if(v==='mypay')return isTechnician();
-  return isOwner()||!['leadsources','financials','catalog','workers'].includes(v);
+  return isOwner()||!['leadsources','invoices','financials','catalog','workers'].includes(v);
 }
