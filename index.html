@@ -13,7 +13,7 @@
 <title>Klean Ventz CRM</title>
 <link rel="icon" type="image/jpeg" href="assets/logo.jpg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css">
-<link rel="stylesheet" href="css/app.css?v=39">
+<link rel="stylesheet" href="css/app.css?v=40">
 </head>
 <body>
 <div id="app-loader">
@@ -60,6 +60,7 @@
       <div class="nav-item" id="nav-mypay" onclick="showView('mypay')"><i class="ti ti-coin"></i> My Pay</div>
       <div class="nav-label">Business</div>
       <div class="nav-item" id="nav-leadsources" onclick="showView('leadsources')"><i class="ti ti-chart-pie"></i> Lead Sources</div>
+      <div class="nav-item" id="nav-invoices" onclick="showView('invoices')"><i class="ti ti-file-invoice"></i> Invoices &amp; Receipts</div>
       <div class="nav-item" id="nav-financials" onclick="showView('financials')"><i class="ti ti-chart-bar"></i> Financials</div>
       <div class="nav-item" id="nav-catalog" onclick="showView('catalog')"><i class="ti ti-package"></i> Services &amp; Products</div>
       <div class="nav-item" id="nav-workers" onclick="showView('workers')"><i class="ti ti-users-group"></i> Workers</div>
@@ -92,14 +93,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="js/auth.js?v=39"></script>
-<script src="js/db.js?v=39"></script>
-<script src="js/emails.js?v=39"></script>
-<script src="js/data.js?v=39"></script>
-<script src="js/views.js?v=39"></script>
-<script src="js/leadsources.js?v=39"></script>
-<script src="js/tasks.js?v=39"></script>
-<script src="js/modals.js?v=39"></script>
+<script src="js/auth.js?v=40"></script>
+<script src="js/db.js?v=40"></script>
+<script src="js/emails.js?v=40"></script>
+<script src="js/data.js?v=40"></script>
+<script src="js/views.js?v=40"></script>
+<script src="js/leadsources.js?v=40"></script>
+<script src="js/tasks.js?v=40"></script>
+<script src="js/modals.js?v=40"></script>
 <script>
   // keep the app at a fixed zoom, like a native app (iOS ignores user-scalable=no)
   ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));

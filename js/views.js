@@ -11,6 +11,7 @@ function showView(v){
     calendar:['Calendar','Plan your routes'],
     tasks:['Tasks','Your to-do list'],
     leadsources:['Lead Sources','Which sources bring the work'],
+    invoices:['Invoices & Receipts','Every invoice and receipt, found fast'],
     financials:['Financials','Revenue, cost & profit'],
     catalog:['Services & Products','What you offer and what it costs'],
     workers:['Workers','Your team & pay history'],
@@ -27,7 +28,7 @@ function showView(v){
     tasks:'<button class="btn btn-primary" onclick="openTaskModal()"><i class="ti ti-plus"></i><span class="btn-label"> New task</span></button>',
   };
   document.getElementById('topbar-actions').innerHTML=actions[v]||'';
-  const views={dashboard:renderDashboard,customers:renderCustomers,jobs:renderJobs,calendar:renderCalendar,tasks:renderTasks,leadsources:renderLeadSources,financials:renderFinancials,catalog:renderCatalog,workers:renderWorkers,mypay:renderMyPay,settings:renderSettings};
+  const views={dashboard:renderDashboard,customers:renderCustomers,jobs:renderJobs,calendar:renderCalendar,tasks:renderTasks,leadsources:renderLeadSources,invoices:renderInvoices,financials:renderFinancials,catalog:renderCatalog,workers:renderWorkers,mypay:renderMyPay,settings:renderSettings};
   document.getElementById('content').innerHTML=(views[v]||renderDashboard)();
   document.getElementById('content').scrollTop=0;
   closeNav();
@@ -135,6 +136,68 @@ function custRow(c){
   </tr>`;
 }
 function filterCustomerRows(v){const q=v.toLowerCase();document.querySelectorAll('#cust-tbody tr').forEach(tr=>{tr.style.display=(tr.getAttribute('data-s')||'').includes(q)?'':'none';});}
+
+/* ---------------------------------------------------------- INVOICES & RECEIPTS
+   Every completed job has one: unpaid = invoice, paid = receipt. Built from the
+   jobs list, so new ones appear on their own (and live on other devices). */
+let INV_TAB='invoices',INV_Q='';
+function invDocTotal(j){
+  if(typeof j.total==='number'&&j.total)return j.total;
+  let sub=0;
+  (j.services||[]).forEach(sid=>{if(SERVICES.find(x=>x.id===sid))sub+=priceOf(j,sid)*qtyOf(j,sid);});
+  (j.products||[]).forEach(pid=>{const p=PRODUCTS.find(x=>x.id===pid);if(p)sub+=p.price||0;});
+  if(j.surchargeAmt)sub+=j.surchargeAmt;
+  return Math.max(0,sub-(j.discount||0));
+}
+function invSearchText(j,c){
+  const parts=[invoiceNumber(j),c.firstName,c.lastName,c.contactName,j.customerName,c.address,c.email,c.phone,c.phone2];
+  (c.additionalAddresses||c.addresses||[]).forEach(a=>parts.push(typeof a==='string'?a:(a&&a.address)||''));
+  const text=parts.filter(Boolean).join(' ').toLowerCase();
+  return text+' '+[c.phone,c.phone2].filter(Boolean).join(' ').replace(/\D/g,' ').replace(/\s+/g,'')+' '+String(c.phone||'').replace(/\D/g,'')+' '+String(c.phone2||'').replace(/\D/g,'');
+}
+function invDocs(){
+  return jobs.filter(j=>j.status==='completed')
+    .sort((a,b)=>a.date>b.date?-1:a.date<b.date?1:(b.id-a.id));
+}
+function renderInvoices(){
+  const docs=invDocs();
+  const inv=docs.filter(j=>!isPaidJob(j)),rec=docs.filter(isPaidJob);
+  const list=INV_TAB==='receipts'?rec:inv;
+  const tab=(k,label,n)=>`<button class="${INV_TAB===k?'on':''}" onclick="setInvTab('${k}')">${label} <span class="cell-sub">${n}</span></button>`;
+  const rows=list.map(j=>{
+    const c=customers.find(x=>x.id===j.customerId)||{};
+    const name=c.id?nameOf(c):(j.customerName||'');
+    return `<tr class="row-link" data-s="${esc(invSearchText(j,c))}" onclick="openInvoice(${j.id})">
+      <td class="td-primary" data-label="Customer"><div class="cell-strong">${esc(name)}</div><div class="cell-sub truncate">${esc(c.email||'')}</div></td>
+      <td data-label="Number" class="cell-mono">${esc(invoiceNumber(j))}</td>
+      <td data-label="Date" class="cell-mono">${fmtDate(j.date)}</td>
+      <td data-label="Address"><span class="cell-sub truncate">${esc(c.address||'')}</span></td>
+      <td data-label="Phone" class="cell-mono">${esc(c.phone||'')}</td>
+      <td data-label="Amount" class="cell-mono">${money2(invDocTotal(j))}</td>
+      <td data-label="Status">${isPaidJob(j)?`<span class="badge badge-green">Paid \u00b7 ${esc(j.payment)}</span>`:'<span class="badge badge-amber">Balance due</span>'}</td>
+    </tr>`;}).join('');
+  const what=INV_TAB==='receipts'?'receipts':'invoices';
+  return `<div class="card" style="padding:14px 16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <div class="segmented">${tab('invoices','Invoices',inv.length)}${tab('receipts','Receipts',rec.length)}</div>
+      <div class="search" style="flex:1;min-width:200px"><i class="ti ti-search"></i><input type="text" id="inv-search" placeholder="Name, address, phone or email\u2026" value="${esc(INV_Q)}" oninput="filterInvoiceRows(this.value)"></div>
+    </div>
+    ${list.length?`<div class="card flush"><div class="table-wrap"><table class="data"><thead><tr><th>Customer</th><th>Number</th><th>Date</th><th>Address</th><th>Phone</th><th>Amount</th><th>Status</th></tr></thead><tbody id="inv-tbody">${rows}</tbody></table></div></div>
+    <p class="cell-sub" id="inv-none" style="display:none;text-align:center;padding:24px">No ${what} match your search.</p>`
+    :`<div class="card" style="text-align:center;padding:32px"><div class="cell-sub">No ${what} yet. They appear here automatically when a job is completed${INV_TAB==='receipts'?' with a payment recorded':' without payment'}.</div></div>`}
+    <p class="hint" style="margin-top:12px">Invoices are completed jobs with no payment recorded (or set to Invoice). Once a payment is recorded, it moves to Receipts. Tap any row to view, print or save it as a PDF.</p>`;
+}
+function setInvTab(k){INV_TAB=k;showView('invoices');if(INV_Q)filterInvoiceRows(INV_Q);}
+function filterInvoiceRows(v){
+  INV_Q=v;
+  const q=String(v||'').toLowerCase().trim();const digits=q.replace(/\D/g,'');
+  let shown=0;
+  document.querySelectorAll('#inv-tbody tr').forEach(tr=>{
+    const s=tr.getAttribute('data-s')||'';
+    const hit=!q||s.includes(q)||(digits.length>=3&&/^[\d\s().+-]+$/.test(q)&&s.includes(digits));
+    tr.style.display=hit?'':'none';if(hit)shown++;
+  });
+  const none=document.getElementById('inv-none');if(none)none.style.display=shown?'none':'';
+}
 
 /* ---------------------------------------------------------- JOBS */
 function renderJobs(){
