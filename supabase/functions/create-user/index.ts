@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
   const name = String(body.name || "");
   if (!email || !password) return json({ error: "Email and password are required" }, 400);
   if (!["owner", "technician"].includes(role)) return json({ error: "Invalid role" }, 400);
-  const SECTIONS = ["customers", "jobs", "tasks", "leadsources", "invoices", "financials", "catalog"];
+  const SECTIONS = ["customers", "jobs", "tasks", "leadsources", "invoices", "financials", "catalog", "expenses"];
   const permissions = role === "owner" ? [] : (Array.isArray(body.permissions) ? [...new Set(body.permissions.map(String))] : ["customers", "jobs", "tasks"]);
   if (permissions.some((p) => !SECTIONS.includes(p))) return json({ error: "Invalid sections" }, 400);
 

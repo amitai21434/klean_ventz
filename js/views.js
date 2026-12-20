@@ -13,6 +13,7 @@ function showView(v){
     leadsources:['Lead Sources','Which sources bring the work'],
     invoices:['Invoices & Receipts','Every invoice and receipt, found fast'],
     financials:['Financials','Revenue, cost & profit'],
+    expenses:['Expenses','What the business spends'],
     catalog:['Services & Products','What you offer and what it costs'],
     users:['Users','Who can sign in and what they see'],
     settings:['Settings','Business & automation'],
@@ -24,10 +25,11 @@ function showView(v){
   const actions={
     customers:'<button class="btn btn-primary" onclick="openNewCustomer()"><i class="ti ti-plus"></i><span class="btn-label"> New customer</span></button>',
     jobs:'<button class="btn btn-primary" onclick="openScheduleJob()"><i class="ti ti-plus"></i><span class="btn-label"> Schedule job</span></button>',
+    expenses:'<button class="btn btn-primary" onclick="openExpense()"><i class="ti ti-plus"></i><span class="btn-label"> Add expense</span></button>',
     tasks:'<button class="btn btn-primary" onclick="openTaskModal()"><i class="ti ti-plus"></i><span class="btn-label"> New task</span></button>',
   };
   document.getElementById('topbar-actions').innerHTML=actions[v]||'';
-  const views={dashboard:renderDashboard,customers:renderCustomers,jobs:renderJobs,calendar:renderCalendar,tasks:renderTasks,leadsources:renderLeadSources,invoices:renderInvoices,financials:renderFinancials,catalog:renderCatalog,users:renderUsers,settings:renderSettings};
+  const views={dashboard:renderDashboard,customers:renderCustomers,jobs:renderJobs,calendar:renderCalendar,tasks:renderTasks,leadsources:renderLeadSources,invoices:renderInvoices,financials:renderFinancials,expenses:renderExpenses,catalog:renderCatalog,users:renderUsers,settings:renderSettings};
   document.getElementById('content').innerHTML=(views[v]||renderDashboard)();
   document.getElementById('content').scrollTop=0;
   closeNav();

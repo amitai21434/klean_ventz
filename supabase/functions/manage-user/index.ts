@@ -8,7 +8,7 @@ const cors = {
 const json = (obj: unknown, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const SECTIONS = ["customers", "jobs", "tasks", "leadsources", "invoices", "financials", "catalog"];
+const SECTIONS = ["customers", "jobs", "tasks", "leadsources", "invoices", "financials", "catalog", "expenses"];
 
 // Owner-only user management: set a user's sections, deactivate/reactivate, or remove.
 // Owners always have full access, can't change their own account here, and the last
