@@ -68,14 +68,23 @@ async function dbSaveSettings(fields){
 
 /* CRM users (owner only — enforced by the database) */
 async function dbListUsers(){
-  return camelize(dbCheck(await supabaseBrowser.from('users').select('id,email,role,name'))||[]);
+  return camelize(dbCheck(await supabaseBrowser.from('users').select('id,email,role,name,active,permissions'))||[]);
 }
-async function createCrmUserAccount({email,password,role,name}){
-  const {data,error}=await supabaseBrowser.functions.invoke('create-user',{body:{email,password,role,name}});
+async function createCrmUserAccount({email,password,role,name,permissions}){
+  const {data,error}=await supabaseBrowser.functions.invoke('create-user',{body:{email,password,role,name,permissions}});
   if(error){
     let msg=error.message;
     try{const b=await error.context.json();if(b&&b.error)msg=b.error;}catch(e){}
     throw new Error(msg||'Create user failed');
   }
   return camelize(data);
+}
+async function manageUser(action,userId,permissions){
+  const {data,error}=await supabaseBrowser.functions.invoke('manage-user',{body:{action,userId,permissions}});
+  if(error){
+    let msg=error.message;
+    try{const b=await error.context.json();if(b&&b.error)msg=b.error;}catch(e){}
+    throw new Error(msg||'Update failed');
+  }
+  return data&&data.user?camelize(data.user):camelize(data);
 }

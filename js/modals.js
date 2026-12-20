@@ -1,52 +1,4 @@
 /* ============================================================
-   WORKER PAY MODALS
-   ============================================================ */
-function openWorkerPay(userId){
-  const w=(CRM_USERS||[]).find(u=>u.id===userId);if(!w)return;
-  const rate=(SETTINGS.workerRates||{})[userId]||{payType:'flat',payRate:''};
-  showModal(`${headX('Pay Rate',tEsc(w.name||w.email))}
-  <div class="sheet-body">
-    <div class="field"><label>Pay type</label>
-      <select id="wpr-type" onchange="document.getElementById('wpr-lbl').textContent=this.value==='percent'?'Percentage of job revenue':'Flat amount per job'">
-        <option value="flat" ${rate.payType==='flat'?'selected':''}>Flat per job</option>
-        <option value="percent" ${rate.payType==='percent'?'selected':''}>% of job revenue</option>
-      </select>
-    </div>
-    <div class="field"><label id="wpr-lbl">${rate.payType==='percent'?'Percentage of job revenue':'Flat amount per job'}</label>
-      <input type="number" id="wpr-rate" value="${rate.payRate||''}" placeholder="${rate.payType==='percent'?'e.g. 25':'e.g. 80'}" min="0" step="0.01">
-    </div>
-  </div>
-  <div class="sheet-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveWorkerPay('${userId}',this)"><i class="ti ti-device-floppy"></i> Save</button></div>`);
-}
-async function saveWorkerPay(userId,btn){
-  setBtnLoading(btn,true,'Saving…');
-  const payType=document.getElementById('wpr-type').value;
-  const payRate=parseFloat(document.getElementById('wpr-rate').value)||0;
-  if(!SETTINGS.workerRates)SETTINGS.workerRates={};
-  SETTINGS.workerRates[userId]={payType,payRate};
-  try{
-    await dbSaveSettings({workerRates:SETTINGS.workerRates});
-    closeModal();toast('Pay rate saved');showView('workers');
-  }catch(e){toast('Error saving');setBtnLoading(btn,false);}
-}
-function openWorkerHistory(userId){
-  const w=(CRM_USERS||[]).find(u=>u.id===userId);if(!w)return;
-  const rate=(SETTINGS.workerRates||{})[userId]||{};
-  const wJobs=jobs.filter(j=>j.status==='completed'&&j.techName===workerLabel(w)).sort((a,b)=>b.date.localeCompare(a.date));
-  const payFor=j=>{if(j.techPayOverride!=null)return j.techPayOverride;if(rate.payType==='flat')return rate.payRate||0;if(rate.payType==='percent')return(j.total||0)*(rate.payRate||0)/100;return null;};
-  const totalPay=wJobs.reduce((s,j)=>{const p=payFor(j);return s+(p||0);},0);
-  const rateLabel=rate.payType==='flat'?`${rate.payRate}/job`:rate.payType==='percent'?`${rate.payRate}% of revenue`:'No rate set';
-  showModal(`${headX('Pay History',tEsc(w.name||w.email))}
-  <div class="sheet-body">
-    ${wJobs.length&&rate.payType?`<div class="callout callout-green" style="margin-bottom:16px"><i class="ti ti-cash"></i><div><strong>${money(totalPay)} total earned</strong><div class="hint">${wJobs.length} job${wJobs.length!==1?'s':''} · ${rateLabel}</div></div></div>`:''}
-    ${wJobs.length?`<div style="overflow-x:auto"><table class="data"><thead><tr><th>Date</th><th>Customer</th><th>Revenue</th><th>Pay</th></tr></thead><tbody>
-      ${wJobs.map(j=>{const c=customers.find(x=>x.id===j.customerId)||{};const p=payFor(j);return `<tr class="row-link" onclick="openJob(${j.id})"><td data-label="Date">${fmtDate(j.date)}</td><td data-label="Customer">${tEsc(nameOf(c))}</td><td data-label="Revenue">${money(j.total)}</td><td data-label="Pay">${p!==null?money(p):'—'}</td></tr>`;}).join('')}
-    </tbody></table></div>`:`<p class="hint" style="text-align:center;padding:24px 0">No completed jobs assigned to ${tEsc(w.name||'this worker')} yet.</p>`}
-  </div>
-  <div class="sheet-foot"><button class="btn" onclick="closeModal()">Close</button></div>`,'wide');
-}
-
-/* ============================================================
    MODALS — flows + infra
    ============================================================ */
 function showModal(html,cls){document.getElementById('modal').innerHTML=`<div class="scrim" onclick="bgClose(event)"><div class="sheet${cls?' '+cls:''}">${html}</div></div>`;document.body.style.overflow='hidden';}
@@ -81,11 +33,11 @@ function previewSelectedPhotos(input){
 
 /* confirm-before-destructive-action modal — call confirmAction(message, fn) instead of acting directly */
 let PENDING_CONFIRM=null;
-function confirmAction(message,fn){
+function confirmAction(message,fn,label,icon){
   PENDING_CONFIRM=fn;
   showModal(`${headX('Are you sure?')}
   <div class="sheet-body"><p style="margin:0">${message}</p></div>
-  <div class="sheet-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" style="color:var(--red)" onclick="runConfirmedAction()"><i class="ti ti-trash"></i> Delete</button></div>`);
+  <div class="sheet-foot"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" style="color:var(--red)" onclick="runConfirmedAction()"><i class="ti ${icon||'ti-trash'}"></i> ${label||'Delete'}</button></div>`);
 }
 function runConfirmedAction(){
   const fn=PENDING_CONFIRM;
@@ -531,7 +483,7 @@ function openAddPastJob(customerId){
   <div class="sheet-body">
     <div class="callout callout-ink" style="margin-bottom:14px"><i class="ti ti-history"></i><div>This records an already-completed job in the past. No emails are sent.</div></div>
     <div class="field"><label>Date completed</label><input type="date" id="ap-date" value="${dOff(0)}"></div>
-    ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="ap-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
+    ${assignableWorkers().length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="ap-tech"><option value="">— Not assigned —</option>${assignableWorkers().map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
     <div class="section-title">Services</div>
     <div id="ap-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="apsvc-${s.id}" onchange="apQtySync('${s.id}')"><label for="apsvc-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="apqc-${s.id}" style="display:none"><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="apqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="appo-${s.id}" placeholder="${s.price}" title="Line total" oninput="apRecalcTotal()" style="display:none"><span class="price" id="appl-${s.id}">${money(s.price)}</span></div>`).join('')}</div>
     <div class="section-title" style="margin-top:16px">Products</div>
@@ -690,7 +642,7 @@ function openScheduleJob(prefillId){
       </div>
       <div class="field-row"><div class="field" style="margin:0"><label>Date</label><input type="date" id="sj-date" value="${dOff(1)}" oninput="sjSyncCalDate(this.value)"></div><div class="field" style="margin:0"><label>Start time</label><input type="time" id="sj-time" value="10:00" oninput="sjUpdateRange()"></div></div>
       <div class="field"><label>Job length</label><div class="segmented" id="sj-duration">${durationButtons(2,'sjSetDuration')}</div><div class="hint cell-mono" id="sj-time-range" style="margin-top:6px"></div></div>
-      ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="sj-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
+      ${assignableWorkers().length?`<div class="field"><label>Worker <span class="optional-tag">optional</span></label><select id="sj-tech"><option value="">— Not assigned —</option>${assignableWorkers().map(u=>`<option value="${tEsc(u.name||u.email)}">${tEsc(u.name||u.email)}</option>`).join('')}</select></div>`:''}
       <div class="section-title">Services</div>
       <div id="sj-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="svc-${s.id}" ${preServ.includes(s.id)?'checked':''} onchange="sjQtySync('${s.id}')"><label for="svc-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="sqc-${s.id}" style="display:${preServ.includes(s.id)?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="sqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="spo-${s.id}" value="${preServ.includes(s.id)?s.price:''}" placeholder="${s.price}" title="Line total" style="display:${preServ.includes(s.id)?'inline-block':'none'}"><span class="price" id="spl-${s.id}" style="display:${preServ.includes(s.id)?'none':''}">${money(s.price)}</span></div>`).join('')}</div>
       <div id="sj-new-svc-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px;display:none"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="sj-ns-name" placeholder="Service name" style="flex:2;min-width:120px"><input type="number" id="sj-ns-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="sjSaveNewService(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-svc-form').style.display='none'">Cancel</button></div></div>
@@ -959,7 +911,7 @@ function openCompleteJob(id){
   <div class="sheet-body">
     <div class="callout callout-green" style="margin-bottom:14px"><i class="ti ti-calendar-check"></i><div><strong>${fmtDate(j.date)} \u00b7 <span id="cs-time-range">${timeRangeLabel(j.time,j.durationHours||2)}</span></strong><div style="color:var(--ink-500);margin-top:1px"><i class="ti ti-map-pin" style="font-size:12px;vertical-align:-1px"></i> ${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''}</div></div></div>
     <div class="field"><label>Job length <span class="optional-tag">set at booking</span></label><div class="callout callout-ink" style="padding:8px 12px;font-weight:600">${j.durationHours||2} hour${(j.durationHours||2)!==1?'s':''}</div></div>
-    ${(CRM_USERS||[]).filter(u=>u.role==='technician').length?`<div class="field-row"><div class="field" style="margin:0"><label>Worker <span class="optional-tag">who did this job</span></label><select id="cs-tech"><option value="">— Not assigned —</option>${(CRM_USERS||[]).filter(u=>u.role==='technician').map(u=>`<option value="${tEsc(u.name||u.email)}" ${j.techName===(u.name||u.email)?'selected':''}>` + tEsc(u.name||u.email) + `</option>`).join('')}</select></div><div class="field" style="margin:0"><label>Custom pay for this job <span class="optional-tag">optional, overrides rate</span></label><input type="number" id="cs-techpay" value="${j.techPayOverride!=null?j.techPayOverride:''}" placeholder="e.g. 80"></div></div>`:''}
+    ${assignableWorkers().length?`<div class="field-row" style="grid-template-columns:1fr"><div class="field" style="margin:0"><label>Worker <span class="optional-tag">who did this job</span></label><select id="cs-tech"><option value="">— Not assigned —</option>${assignableWorkers().map(u=>`<option value="${tEsc(u.name||u.email)}" ${j.techName===(u.name||u.email)?'selected':''}>` + tEsc(u.name||u.email) + `</option>`).join('')}</select></div></div>`:''}
     <div class="section-title">Services performed</div>
     <div id="cs-services-list">${SERVICES.map(s=>{const q=qtyOf(j,s.id);const chk=j.services.includes(s.id);const bookedPrice=CS_PRICES[s.id]!=null?CS_PRICES[s.id]:s.price;return `<div class="check-row"><input type="checkbox" id="cs-${s.id}" ${chk?'checked':''} onchange="csQtySync('${s.id}');recalcCompleteTotal()"><label for="cs-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="csqc-${s.id}" style="display:${chk?'inline-flex':'none'}"><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="csqv-${s.id}">${chk?q:1}</span><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="cspo-${s.id}" value="${chk?bookedPrice*q:''}" placeholder="${bookedPrice*q}" title="Line total" oninput="recalcCompleteTotal()" style="display:${chk?'inline-block':'none'}"><span class="price" id="cspl-${s.id}" style="display:${chk?'none':''}">$${bookedPrice}/ea</span></div>`;}).join('')}</div>
     <div id="cs-new-svc-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="cs-ns-name" placeholder="Service name" style="flex:2;min-width:120px"><input type="number" id="cs-ns-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="csSaveNewService(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-svc-form').style.display='none'">Cancel</button></div></div>
@@ -1065,8 +1017,6 @@ function hydrateJobModal(j){
   j.nextServiceMonths=parseInt(document.getElementById('cs-next').value)||12;
   j.durationHours=CS_DURATION;
   j.techName=document.getElementById('cs-tech')?.value||j.techName||'';
-  const payOverrideEl=document.getElementById('cs-techpay');
-  j.techPayOverride=(payOverrideEl&&payOverrideEl.value!=='')?parseFloat(payOverrideEl.value):null;
 }
 function resizeImage(file,maxDim=1600,quality=0.82){
   return new Promise(resolve=>{
@@ -1141,7 +1091,6 @@ async function saveJobEdits(id,btn){
       durationHours:j.durationHours,
       status:j.status,
       techName:j.techName||'',
-      techPayOverride:j.techPayOverride,
       customerNote:j.customerNote||''
     };
     const updated=await dbUpdate('jobs',id,payload);
@@ -1177,7 +1126,6 @@ async function completeJob(id,btn,skipEmail=false){
       durationHours:j.durationHours,
       status:j.status,
       techName:j.techName||'',
-      techPayOverride:j.techPayOverride,
       customerNote:j.customerNote||''
     };
     const updated=await dbUpdate('jobs',id,payload);

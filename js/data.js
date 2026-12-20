@@ -12,7 +12,8 @@ let LEAD_SOURCE_ROWS = [];
 let CRM_USERS = [];
 
 function qtyOf(j,id){return (j.serviceQtys&&j.serviceQtys[id])||1;}
-function jobCost(j){let t=0;(j.services||[]).forEach(id=>{const s=SERVICES.find(x=>x.id===id);if(s)t+=((s.cost||0)+(s.laborCost||0))*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.cost||0;});return t;}
+function assignableWorkers(){return (CRM_USERS||[]).filter(u=>u.role!=='owner'&&u.active!==false);}
+function jobCost(j){let t=0;(j.services||[]).forEach(id=>{const s=SERVICES.find(x=>x.id===id);if(s)t+=(s.cost||0)*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.cost||0;});return t;}
 function priceOf(j,id){const ov=j.servicePrices&&j.servicePrices[id];const s=SERVICES.find(x=>x.id===id);return ov!=null?ov:(s?s.price||0:0);}
 function jobCharge(j){let t=j.surchargeAmt||0;(j.services||[]).forEach(id=>{t+=priceOf(j,id)*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.price||0;});return t;}
 function svcName(id){const s=SERVICES.find(x=>x.id===id)||PRODUCTS.find(x=>x.id===id);return s?s.name:id;}
@@ -359,8 +360,23 @@ function seedSourceHistory(custArr,jobsArr,svcArr,prdArr,startId,weights,tag){
   if(tag!=='mw')nextCustId=Math.max(nextCustId,cid);
   return id;
 }
+/* Pick up access changes an owner made while this device was open. */
+async function refreshOwnProfile(){
+  let p;
+  try{p=await loadProfile(currentUser);}
+  catch(e){
+    const gone=e&&e.code==='PGRST116';
+    if(e&&(e.deactivated||gone)){await supabaseBrowser.auth.signOut();renderLogin();const m=document.getElementById('auth-msg');if(m)m.textContent=gone?'This account has been removed.':'This account has been deactivated.';return false;}
+    return true;
+  }
+  const before=JSON.stringify([currentProfile&&currentProfile.role,(currentProfile&&currentProfile.permissions)||[]]);
+  currentProfile=p;
+  if(before!==JSON.stringify([p.role,p.permissions||[]]))applyRoleUI();
+  return true;
+}
 async function loadData(opts) {
   const silent=!!(opts&&opts.silent);
+  if(silent&&currentUser&&!(await refreshOwnProfile()))return;
   try {
     const [allCustomers, allJobs, allServices, allProducts, allTasks, allReminders, leadRows] = await Promise.all([
       dbList('customers'),
@@ -435,7 +451,7 @@ async function retryLoadData(){
    Supabase Realtime tells us when a table changes; we then re-read the data
    and redraw the page — but never while a popup is open or someone is typing,
    so nothing is yanked out from under the user. */
-const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings'];
+const RT_TABLES=['customers','jobs','reminders','tasks','services','products','lead_sources','settings','users'];
 let RT_CHANNEL=null,RT_WAS_SUBSCRIBED=false,RT_LIVE=false;
 let DATA_STALE=false,VIEW_STALE=false,SYNC_RUNNING=false,SYNC_AGAIN=false,SYNC_TIMER=null,HIDDEN_AT=0;
 function modalIsOpen(){const m=document.getElementById('modal');return !!(m&&m.innerHTML.trim());}

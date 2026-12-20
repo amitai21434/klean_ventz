@@ -88,7 +88,7 @@ function renderTasks(){
     return `${quickAdd}
     <div class="grid2" style="align-items:start;margin-top:0">
       <div><div class="section-title" style="margin-bottom:10px"><i class="ti ti-user-circle"></i> My tasks</div>${taskGroupCards(myTasks,'No tasks yet. Add your first one above.')}</div>
-      <div>${workerCols||'<div class="card"><div class="empty"><i class="ti ti-users"></i>No workers yet. Add workers in Settings.</div></div>'}</div>
+      <div>${workerCols||'<div class="card"><div class="empty"><i class="ti ti-users"></i>No workers yet. Add people in the Users tab.</div></div>'}</div>
     </div>`;
   }
 

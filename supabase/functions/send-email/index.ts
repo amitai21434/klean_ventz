@@ -24,8 +24,11 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: authData, error: authErr } = await admin.auth.getUser(token);
   if (authErr || !authData?.user) return json({ error: "Sign in required" }, 401);
-  const { data: profile } = await admin.from("users").select("role").eq("id", authData.user.id).maybeSingle();
+  const { data: profile } = await admin.from("users").select("role,active,permissions").eq("id", authData.user.id).maybeSingle();
   if (!profile) return json({ error: "No CRM user profile for this login" }, 403);
+  // customer emails go out from job booking / completion, so they need Jobs access
+  if (!profile.active) return json({ error: "This account is deactivated" }, 403);
+  if (profile.role !== "owner" && !(profile.permissions || []).includes("jobs")) return json({ error: "Jobs access required" }, 403);
 
   let to: string, subject: string, html: string | undefined, text: string | undefined, replyTo: string | undefined;
   let attachments: { filename: string; content: string; encoding: string }[] | undefined;
