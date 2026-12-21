@@ -973,3 +973,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 .line-badge.line-732{background:#FDEEE5;color:#A4471A;border-color:#F6C7AE}
 .line-badge-row{margin-top:4px;display:inline-flex}
 .line-on-btn{opacity:.75;font-weight:500}
+.callout-red{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red)}
+.callout-red strong{color:var(--red)}

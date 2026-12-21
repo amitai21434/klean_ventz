@@ -255,7 +255,8 @@ function fmtDate(d){if(!d)return'\u2014';const p=d.split('-');const months=['Jan
 function fmtTime(t){if(!t)return'';const[h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';const hh=h%12===0?12:h%12;return hh+':'+String(m).padStart(2,'0')+' '+ap;}
 function money(n){return '$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2})}
 function money2(n){return '$'+(Number(n)||0).toFixed(2)}
-function statusBadge(s){return{scheduled:'badge-ink badge-dot',completed:'badge-green badge-dot'}[s]||'badge-ink'}
+function statusBadge(s){return{scheduled:'badge-ink badge-dot',completed:'badge-green badge-dot',cancelled:'badge-red'}[s]||'badge-ink'}
+function liveJobs(){return jobs.filter(j=>j.status!=='cancelled');}
 
 /* ---- CSV export ---- */
 function csvEscape(v){const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
