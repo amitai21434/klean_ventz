@@ -5,6 +5,20 @@ function showModal(html,cls){document.getElementById('modal').innerHTML=`<div cl
 function closeModal(){hideAddrSug();document.getElementById('modal').innerHTML='';document.body.style.overflow='';closeSjJobPop();if(typeof afterModalClosed==='function')afterModalClosed();}
 function bgClose(e){if(e.target.classList.contains('scrim'))closeModal();}
 function toast(msg){const el=document.getElementById('toast');el.innerHTML='<i class="ti ti-check"></i>'+msg;el.classList.add('show');clearTimeout(window.__t);window.__t=setTimeout(()=>el.classList.remove('show'),3400);}
+/* product rows on job forms: tick a product and its price box appears, prefilled with the catalog price.
+   prefix is the checkbox id prefix ('prd' booking, 'apprd' past job, 'cp' complete job). */
+function prdRowHtml(prefix,p,checked,price,recalc){
+  const r=recalc?recalc+'()':'';
+  return `<div class="check-row"><input type="checkbox" id="${prefix}-${p.id}" ${checked?'checked':''} onchange="prdToggle('${prefix}','${p.id}');${r}"><label for="${prefix}-${p.id}">${esc(p.name)}</label><input type="number" class="svc-price-override" id="${prefix}po-${p.id}" value="${checked?price:''}" placeholder="${p.price||0}" title="Price" oninput="${r}" style="display:${checked?'inline-block':'none'}"><span class="price" id="${prefix}pl-${p.id}" style="display:${checked?'none':''}">${money(p.price)}</span></div>`;
+}
+function prdToggle(prefix,id){
+  const on=document.getElementById(prefix+'-'+id)?.checked;
+  const inp=document.getElementById(prefix+'po-'+id),lbl=document.getElementById(prefix+'pl-'+id);
+  if(inp){inp.style.display=on?'inline-block':'none';if(on&&inp.value===''){const p=PRODUCTS.find(x=>x.id===id);inp.value=p?p.price||0:0;}}
+  if(lbl)lbl.style.display=on?'none':'';
+}
+function prdLine(prefix,p){const inp=document.getElementById(prefix+'po-'+p.id);const v=inp?parseFloat(inp.value):NaN;return isNaN(v)?(p.price||0):v;}
+function prdGetPrices(prefix){const o={};PRODUCTS.forEach(p=>{if(document.getElementById(prefix+'-'+p.id)?.checked){const inp=document.getElementById(prefix+'po-'+p.id);if(inp&&inp.value!=='')o[p.id]=parseFloat(inp.value)||0;}});return o;}
 function headX(title,sub){return `<div class="sheet-head"><div><div class="sheet-title">${title}</div>${sub?`<div class="sheet-sub">${sub}</div>`:''}</div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>`;}
 
 /* button loading state — disables the button and swaps its label while a slow action runs */
@@ -490,7 +504,7 @@ function openAddPastJob(customerId){
     <div class="section-title">Services</div>
     <div id="ap-services-list">${SERVICES.map(s=>`<div class="check-row"><input type="checkbox" id="apsvc-${s.id}" onchange="apQtySync('${s.id}')"><label for="apsvc-${s.id}">${esc(s.name)}</label><span class="svc-qty-ctl" id="apqc-${s.id}" style="display:none"><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',-1)">−</button><span class="svc-qty-val" id="apqv-${s.id}">1</span><button type="button" class="svc-qty-btn" onclick="apQtyAdj('${s.id}',1)">+</button></span><input type="number" class="svc-price-override" id="appo-${s.id}" placeholder="${s.price}" title="Line total" oninput="apRecalcTotal()" style="display:none"><span class="price" id="appl-${s.id}">${money(s.price)}</span></div>`).join('')}</div>
     <div class="section-title" style="margin-top:16px">Products</div>
-    <div id="ap-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="apprd-${p.id}" onchange="apRecalcTotal()"><label for="apprd-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+    <div id="ap-products-list">${PRODUCTS.map(p=>prdRowHtml('apprd',p,false,p.price||0,'apRecalcTotal')).join('')}</div>
     <div class="section-title" style="margin-top:16px">Payment</div>
     <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Charge total</label><input type="number" id="ap-total" value="0" oninput="apUpdateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="ap-discount" placeholder="0" oninput="apUpdateNet()"></div></div>
     <div class="callout callout-ink" style="margin-bottom:14px;justify-content:space-between;align-items:center"><span style="font-weight:600;color:var(--ink-900)">Net collected</span><span class="mono" id="ap-net" style="font-size:18px;font-weight:700;color:var(--ink-900)">$0.00</span></div>
@@ -509,7 +523,7 @@ function apGetPrices(){const p={};SERVICES.forEach(s=>{const cb=document.getElem
 function apRecalcTotal(){
   let t=0;
   SERVICES.forEach(s=>{if(document.getElementById('apsvc-'+s.id)?.checked){const q=parseInt(document.getElementById('apqv-'+s.id)?.textContent||'1')||1;const pinp=document.getElementById('appo-'+s.id);const lineTotal=pinp?(parseFloat(pinp.value)||parseFloat(pinp.placeholder)||(s.price||0)*q):(s.price||0)*q;t+=lineTotal;}});
-  PRODUCTS.forEach(p=>{if(document.getElementById('apprd-'+p.id)?.checked)t+=p.price||0;});
+  PRODUCTS.forEach(p=>{if(document.getElementById('apprd-'+p.id)?.checked)t+=prdLine('apprd',p);});
   const el=document.getElementById('ap-total');if(el)el.value=t;apUpdateNet();
 }
 function apUpdateNet(){const t=parseFloat(document.getElementById('ap-total').value)||0;const d=parseFloat(document.getElementById('ap-discount').value)||0;const el=document.getElementById('ap-net');if(el)el.textContent=money2(Math.max(0,t-d));}
@@ -528,7 +542,7 @@ async function saveAddPastJob(customerId,btn){
     date, time:'09:00', durationHours:2,
     status:'completed',
     services, serviceQtys:apGetQtys(), servicePrices:apGetPrices(),
-    products,
+    products, productPrices:prdGetPrices('apprd'),
     surcharge:false, surchargeAmt:0,
     discount, discountReason:'',
     total,
@@ -652,7 +666,7 @@ function openScheduleJob(prefillId){
       <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-svc-form').style.display='';document.getElementById('sj-ns-name').focus()"><i class="ti ti-plus"></i> Add new service</button></div>
       <div class="surcharge-box"><input type="checkbox" id="sj-surcharge"><label>Above 2nd floor surcharge</label><input type="number" id="sj-surcharge-amt" placeholder="$0"></div>
       <div class="section-title" style="margin-top:16px">Products</div>
-      <div id="sj-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="prd-${p.id}"><label for="prd-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+      <div id="sj-products-list">${PRODUCTS.map(p=>prdRowHtml('prd',p,false,p.price||0,'')).join('')}</div>
       <div id="sj-new-prd-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="sj-np-name" placeholder="Product name" style="flex:2;min-width:120px"><input type="number" id="sj-np-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="sjSaveNewProduct(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-prd-form').style.display='none'">Cancel</button></div></div>
       <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('sj-new-prd-form').style.display='';document.getElementById('sj-np-name').focus()"><i class="ti ti-plus"></i> Add new product</button></div>
       <div class="section-title" style="margin-top:16px">Job notes</div>
@@ -696,7 +710,7 @@ async function sjSaveNewProduct(btn){
     const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,location:activeLoc});
     PRODUCTS.push(prd);
     const list=document.getElementById('sj-products-list');
-    if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="prd-${prd.id}" checked><label for="prd-${prd.id}">${tEsc(prd.name)}</label><span class="price">${money(prd.price)}</span>`;list.appendChild(row);}
+    if(list)list.insertAdjacentHTML('beforeend',prdRowHtml('prd',prd,true,prd.price||0,''));
     document.getElementById('sj-np-name').value='';document.getElementById('sj-np-price').value='';
     document.getElementById('sj-new-prd-form').style.display='none';
     toast('Product added');
@@ -731,7 +745,7 @@ async function csSaveNewProduct(btn){
     const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,location:activeLoc});
     PRODUCTS.push(prd);
     const list=document.getElementById('cs-products-list');
-    if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="cp-${prd.id}" checked onchange="recalcCompleteTotal()"><label for="cp-${prd.id}">${tEsc(prd.name)}</label><span class="price">${money(prd.price)}</span>`;list.appendChild(row);}
+    if(list)list.insertAdjacentHTML('beforeend',prdRowHtml('cp',prd,true,prd.price||0,'recalcCompleteTotal'));
     document.getElementById('cs-np-name').value='';document.getElementById('cs-np-price').value='';
     document.getElementById('cs-new-prd-form').style.display='none';
     recalcCompleteTotal();
@@ -873,6 +887,7 @@ function saveJob(btn){
       serviceQtys: sjGetQtys(),
       servicePrices: sjGetPrices(),
       products: products,
+      productPrices: prdGetPrices('prd'),
       surcharge: document.getElementById('sj-surcharge').checked,
       surchargeAmt: parseFloat(document.getElementById('sj-surcharge-amt').value)||0,
       total: 0,
@@ -921,7 +936,7 @@ function openCompleteJob(id){
     <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-svc-form').style.display='';document.getElementById('cs-ns-name').focus()"><i class="ti ti-plus"></i> Add new service</button></div>
     <div class="surcharge-box"><input type="checkbox" id="cs-surcharge" ${j.surcharge?'checked':''} onchange="recalcCompleteTotal()"><label>Above 2nd floor surcharge</label><input type="number" id="cs-surcharge-amt" value="${j.surchargeAmt||''}" placeholder="$0" oninput="recalcCompleteTotal()"></div>
     <div class="section-title" style="margin-top:16px">Products sold</div>
-    <div id="cs-products-list">${PRODUCTS.map(p=>`<div class="check-row"><input type="checkbox" id="cp-${p.id}" ${j.products.includes(p.id)?'checked':''} onchange="recalcCompleteTotal()"><label for="cp-${p.id}">${esc(p.name)}</label><span class="price">${money(p.price)}</span></div>`).join('')}</div>
+    <div id="cs-products-list">${PRODUCTS.map(p=>prdRowHtml('cp',p,j.products.includes(p.id),prdPriceOf(j,p.id),'recalcCompleteTotal')).join('')}</div>
     <div id="cs-new-prd-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="cs-np-name" placeholder="Product name" style="flex:2;min-width:120px"><input type="number" id="cs-np-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="csSaveNewProduct(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='none'">Cancel</button></div></div>
     <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='';document.getElementById('cs-np-name').focus()"><i class="ti ti-plus"></i> Add new product</button></div>
     <div class="section-title" style="margin-top:16px">Payment</div>
@@ -948,7 +963,7 @@ function csGetPrices(){const p={};SERVICES.forEach(s=>{const cb=document.getElem
 function recalcCompleteTotal(){
   let t=0;
   SERVICES.forEach(s=>{if(document.getElementById('cs-'+s.id)?.checked){const q=parseInt(document.getElementById('csqv-'+s.id)?.textContent||'1')||1;const pinp=document.getElementById('cspo-'+s.id);const lineTotal=pinp?(parseFloat(pinp.value)||parseFloat(pinp.placeholder)||(s.price||0)*q):(CS_PRICES[s.id]!=null?CS_PRICES[s.id]:s.price||0)*q;t+=lineTotal;}});
-  PRODUCTS.forEach(p=>{if(document.getElementById('cp-'+p.id)?.checked)t+=p.price||0;});
+  PRODUCTS.forEach(p=>{if(document.getElementById('cp-'+p.id)?.checked)t+=prdLine('cp',p);});
   if(document.getElementById('cs-surcharge')?.checked)t+=parseFloat(document.getElementById('cs-surcharge-amt').value)||0;
   const el=document.getElementById('cs-total');if(el)el.value=t;updateNet();
 }
@@ -1009,6 +1024,7 @@ function hydrateJobModal(j){
   j.serviceQtys=csGetQtys();
   j.servicePrices=csGetPrices();
   j.products=PRODUCTS.filter(p=>document.getElementById('cp-'+p.id)?.checked).map(p=>p.id);
+  j.productPrices=prdGetPrices('cp');
   j.surcharge=document.getElementById('cs-surcharge').checked;
   j.surchargeAmt=parseFloat(document.getElementById('cs-surcharge-amt').value)||0;
   j.discount=parseFloat(document.getElementById('cs-discount').value)||0;
@@ -1081,6 +1097,7 @@ async function saveJobEdits(id,btn){
       services:j.services,
       serviceQtys:j.serviceQtys||{},
       products:j.products,
+      productPrices:j.productPrices||{},
       surcharge:j.surcharge,
       surchargeAmt:j.surchargeAmt,
       discount:j.discount,
@@ -1116,6 +1133,7 @@ async function completeJob(id,btn){
       services:j.services,
       serviceQtys:j.serviceQtys||{},
       products:j.products,
+      productPrices:j.productPrices||{},
       surcharge:j.surcharge,
       surchargeAmt:j.surchargeAmt,
       discount:j.discount,
@@ -1357,7 +1375,7 @@ function openInvoice(id){
   const docType=paid?'RECEIPT':'INVOICE';
   let rows='';let subtotal=0;
   (j.services||[]).forEach(function(sid){const s=SERVICES.find(x=>x.id===sid);if(s){const qty=qtyOf(j,sid);const lineTotal=priceOf(j,sid)*qty;subtotal+=lineTotal;rows+=invRow(svcQtyName(sid,j.serviceQtys),lineTotal);}});
-  (j.products||[]).forEach(function(pid){const p=PRODUCTS.find(x=>x.id===pid);if(p){subtotal+=p.price||0;rows+=invRow(p.name,p.price||0);}});
+  (j.products||[]).forEach(function(pid){const p=PRODUCTS.find(x=>x.id===pid);if(p){const pr=prdPriceOf(j,pid);subtotal+=pr;rows+=invRow(p.name,pr);}});
   if(j.surchargeAmt){subtotal+=j.surchargeAmt;rows+=invRow('Above 2nd floor surcharge',j.surchargeAmt);}
   const discount=j.discount||0;
   const total=(typeof j.total==='number'&&j.total)?j.total:Math.max(0,subtotal-discount);

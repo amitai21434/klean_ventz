@@ -28,7 +28,9 @@ async function loadJobCosts(){
   (data||[]).forEach(r=>{JOB_COSTS[r.job_id]=Number(r.total)||0;});
 }
 function priceOf(j,id){const ov=j.servicePrices&&j.servicePrices[id];const s=SERVICES.find(x=>x.id===id);return ov!=null?ov:(s?s.price||0:0);}
-function jobCharge(j){let t=j.surchargeAmt||0;(j.services||[]).forEach(id=>{t+=priceOf(j,id)*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.price||0;});return t;}
+/* product price for this job: the price typed on the job, else the catalog price */
+function prdPriceOf(j,id){const ov=j&&j.productPrices&&j.productPrices[id];if(ov!=null&&ov!=='')return Number(ov)||0;const p=PRODUCTS.find(x=>x.id===id);return p?p.price||0:0;}
+function jobCharge(j){let t=j.surchargeAmt||0;(j.services||[]).forEach(id=>{t+=priceOf(j,id)*qtyOf(j,id);});(j.products||[]).forEach(id=>{if(PRODUCTS.some(x=>x.id===id))t+=prdPriceOf(j,id);});return t;}
 function svcName(id){const s=SERVICES.find(x=>x.id===id)||PRODUCTS.find(x=>x.id===id);return s?s.name:id;}
 function svcQtyName(id,qtys){const n=svcName(id);const q=(qtys&&qtys[id])||1;return q>1?`${q}× ${n}`:n;}
 function svcPrice(id){const s=SERVICES.find(x=>x.id===id)||PRODUCTS.find(x=>x.id===id);return s?s.price:0;}

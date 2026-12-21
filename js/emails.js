@@ -155,7 +155,7 @@ async function buildReceiptPdfBase64(job,cust){
     const price=(job.servicePrices&&job.servicePrices[id]!=null)?Number(job.servicePrices[id]):(s.price||0);
     subtotal+=price*qty;items.push([qty>1?`${qty}× ${s.name}`:s.name,price*qty]);
   });
-  (job.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>String(x.id)===String(id));if(p){subtotal+=p.price||0;items.push([p.name,p.price||0]);}});
+  (job.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>String(x.id)===String(id));if(p){const pr=prdPriceOf(job,p.id);subtotal+=pr;items.push([p.name,pr]);}});
   if(job.surchargeAmt){subtotal+=job.surchargeAmt;items.push(['Above 2nd floor surcharge',job.surchargeAmt]);}
   if(!items.length){font('helvetica','normal',10,C.ink500);doc.text('No items recorded',LX,y);y+=16;}
   items.forEach(([name,price])=>{
