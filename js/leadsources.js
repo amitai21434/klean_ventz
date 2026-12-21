@@ -25,7 +25,7 @@ function lsInitState(){
 /* stable color map: order sources by all-time revenue */
 function lsColorMap(){
   const tot={};
-  lsCompleted().forEach(j=>{lsSourcesOf(j).forEach(s=>{tot[s]=(tot[s]||0)+(j.total||0);});});
+  lsCompleted().forEach(j=>{lsSourcesOf(j).forEach(s=>{tot[s]=(tot[s]||0)+jobRevenue(j);});});
   const ordered=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]);
   const map={};ordered.forEach((s,i)=>map[s]=LS_RAMP[i%LS_RAMP.length]);
   return map;
@@ -48,7 +48,7 @@ function fmtYMLong2(ym){const mo=['January','February','March','April','May','Ju
 function lsGroups(){
   const pj=lsPeriodJobs();const cmap=lsColorMap();
   const g={};
-  pj.forEach(j=>{lsSourcesOf(j).forEach(s=>{(g[s]=g[s]||{source:s,color:cmap[s]||'#999',count:0,revenue:0,jobs:[]});g[s].count++;g[s].revenue+=(j.total||0);g[s].jobs.push(j);});});
+  pj.forEach(j=>{lsSourcesOf(j).forEach(s=>{(g[s]=g[s]||{source:s,color:cmap[s]||'#999',count:0,revenue:0,jobs:[]});g[s].count++;g[s].revenue+=jobRevenue(j);g[s].jobs.push(j);});});
   const arr=Object.values(g);
   arr.forEach(x=>x.avg=x.count?x.revenue/x.count:0);
   return arr.sort((a,b)=>b.revenue-a.revenue);
@@ -71,7 +71,7 @@ function renderLeadSources(){
   if(lsState.sel&&!groups.some(g=>g.source===lsState.sel))lsState.sel=null;
   const pj=lsPeriodJobs();
   const dJobs=pj.length;
-  const dRev=pj.reduce((s,j)=>s+(j.total||0),0);
+  const dRev=pj.reduce((s,j)=>s+jobRevenue(j),0);
   const mJobs=groups.reduce((s,g)=>s+g.count,0);
   const mRev=groups.reduce((s,g)=>s+g.revenue,0);
   const metric=lsState.metric;

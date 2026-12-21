@@ -22,6 +22,8 @@ function emailWindow(time,hours){
   const a=part(start),b=part(end);
   return a.ap===b.ap?`${a.t} \u2013 ${b.t} ${b.ap}`:`${a.t} ${a.ap} \u2013 ${b.t} ${b.ap}`;
 }
+/* $165 stays $165; $175.93 keeps its cents */
+function emailMoney(n){const v=round2(n);return '$'+(Number.isInteger(v)?v:v.toFixed(2));}
 function tplToHtml(text){return escHtml(text).replace(/\n/g,'<br>');}
 function jobEmailSummary(job,servicesText,productsText){
   const rows=[
@@ -29,7 +31,7 @@ function jobEmailSummary(job,servicesText,productsText){
     ['Time',job.time||''],
     ['Services',servicesText||''],
     ['Products',productsText||''],
-    ['Total',job.total?`$${job.total}`:'']
+    ['Total',job.total?emailMoney(job.total):'']
   ].filter(r=>r[1]);
   return rows.map(([k,v])=>`<tr><td style="padding:6px 12px;color:#667085">${escHtml(k)}</td><td style="padding:6px 12px;font-weight:600">${escHtml(v)}</td></tr>`).join('');
 }
@@ -75,7 +77,7 @@ function completedEmailParts(job,cust){
   const isInvoice=!isPaidJob(job);
   const reviewUrl=(SETTINGS.googleReviewUrl||'').trim();
   const tpl=((isInvoice?SETTINGS.emailTplInvoice:SETTINGS.emailTplReceipt)||'').trim()?(isInvoice?SETTINGS.emailTplInvoice:SETTINGS.emailTplReceipt):(isInvoice?DEFAULT_TPL_INVOICE:DEFAULT_TPL_RECEIPT);
-  const vars={customerName:emailCustomerName(job,cust),firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:'',total:job.total?'$'+job.total:'',reviewLink:reviewUrl,address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
+  const vars={customerName:emailCustomerName(job,cust),firstName:emailFirstName(job,cust),businessName:SETTINGS.businessName,date:job.date||'',dateLong:emailDateLong(job.date),time:job.time||'',window:emailWindow(job.time,job.durationHours),services:'',total:job.total?emailMoney(job.total):'',reviewLink:reviewUrl,address:cust.address||'',techName:job.techName||'',phone:SETTINGS.phone||''};
   const MARK='\u0001REVIEW\u0001';
   const html=`<div style="font-family:Arial,sans-serif;line-height:1.5;color:#101828">${tplToHtml(applyTemplate(tpl,{...vars,reviewButton:reviewUrl?MARK:''})).replace(MARK,reviewButtonHtml(reviewUrl))}</div>`;
   const text=applyTemplate(tpl,{...vars,reviewButton:reviewUrl?'Leave a review: '+reviewUrl:''});
@@ -168,7 +170,7 @@ async function buildReceiptPdfBase64(job,cust){
   // totals
   y+=6;
   const discount=job.discount||0;
-  const total=(typeof job.total==='number'&&job.total)?job.total:Math.max(0,subtotal-discount);
+  const total=(typeof job.total==='number'&&job.total)?job.total:round2(Math.max(0,subtotal-discount)+jobTax(job));
   const totalsX=RX-220;
   const totalRow=(label,value,opts={})=>{
     font('helvetica',opts.bold?'bold':'normal',opts.size||10,opts.color||C.ink900);doc.text(label,totalsX,y);
@@ -177,6 +179,7 @@ async function buildReceiptPdfBase64(job,cust){
   };
   totalRow('Subtotal',`$${subtotal.toFixed(2)}`);
   if(discount)totalRow(`Discount${job.discountReason?' ('+job.discountReason+')':''}`,`-$${Number(discount).toFixed(2)}`,{color:C.red});
+  if(jobTax(job))totalRow(`Sales tax (${fmtRate(job.taxRate)})`,`$${jobTax(job).toFixed(2)}`);
   hline(totalsX,RX,y-6,C.ink900,1.5);y+=10;
   totalRow('Total',`$${Number(total).toFixed(2)}`,{bold:true,size:14});
   y+=10;
