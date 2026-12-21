@@ -148,7 +148,7 @@ function invDocTotal(j){
   if(typeof j.total==='number'&&j.total)return j.total;
   let sub=0;
   (j.services||[]).forEach(sid=>{if(SERVICES.find(x=>x.id===sid))sub+=priceOf(j,sid)*qtyOf(j,sid);});
-  (j.products||[]).forEach(pid=>{const p=PRODUCTS.find(x=>x.id===pid);if(p)sub+=p.price||0;});
+  (j.products||[]).forEach(pid=>{const p=PRODUCTS.find(x=>x.id===pid);if(p)sub+=prdPriceOf(j,pid);});
   if(j.surchargeAmt)sub+=j.surchargeAmt;
   return Math.max(0,sub-(j.discount||0));
 }
