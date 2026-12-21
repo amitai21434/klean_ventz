@@ -13,7 +13,20 @@ let CRM_USERS = [];
 
 function qtyOf(j,id){return (j.serviceQtys&&j.serviceQtys[id])||1;}
 function assignableWorkers(){return (CRM_USERS||[]).filter(u=>u.role!=='owner'&&u.active!==false);}
-function jobCost(j){let t=0;(j.services||[]).forEach(id=>{const s=SERVICES.find(x=>x.id===id);if(s)t+=(s.cost||0)*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.cost||0;});return t;}
+/* job cost = the expenses linked to that job in the Expenses tab */
+let JOB_COSTS={};
+function jobCost(j){
+  if(!j)return 0;
+  if(typeof EXPENSES_LOADED!=='undefined'&&EXPENSES_LOADED)return EXPENSES.reduce((t,e)=>t+(e.jobId===j.id?Number(e.cost)||0:0),0);
+  return Number(JOB_COSTS[j.id])||0;
+}
+async function loadJobCosts(){
+  JOB_COSTS={};
+  if(typeof hasPerm!=='function'||!(hasPerm('financials')||hasPerm('expenses')))return;
+  const {data,error}=await supabaseBrowser.rpc('job_expense_totals');
+  if(error)throw error;
+  (data||[]).forEach(r=>{JOB_COSTS[r.job_id]=Number(r.total)||0;});
+}
 function priceOf(j,id){const ov=j.servicePrices&&j.servicePrices[id];const s=SERVICES.find(x=>x.id===id);return ov!=null?ov:(s?s.price||0:0);}
 function jobCharge(j){let t=j.surchargeAmt||0;(j.services||[]).forEach(id=>{t+=priceOf(j,id)*qtyOf(j,id);});(j.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>x.id===id);if(p)t+=p.price||0;});return t;}
 function svcName(id){const s=SERVICES.find(x=>x.id===id)||PRODUCTS.find(x=>x.id===id);return s?s.name:id;}
@@ -186,18 +199,18 @@ function maxNextId(rows){return rows&&rows.length?Math.max(...rows.map(r=>r.id||
 
 function buildMidwest(){
   const SVC=[
-    {id:'cde',name:'Commercial dryer exhaust cleaning',price:850,cost:320},
-    {id:'rooftop',name:'Rooftop exhaust fan cleaning',price:1200,cost:480},
-    {id:'hcduct',name:'Healthcare duct sanitizing',price:2400,cost:1050},
-    {id:'hood',name:'Kitchen hood & grease duct cleaning',price:1450,cost:600},
-    {id:'coil',name:'HVAC coil cleaning',price:980,cost:380},
-    {id:'inspect',name:'Compliance inspection & report',price:450,cost:120},
+    {id:'cde',name:'Commercial dryer exhaust cleaning',price:850},
+    {id:'rooftop',name:'Rooftop exhaust fan cleaning',price:1200},
+    {id:'hcduct',name:'Healthcare duct sanitizing',price:2400},
+    {id:'hood',name:'Kitchen hood & grease duct cleaning',price:1450},
+    {id:'coil',name:'HVAC coil cleaning',price:980},
+    {id:'inspect',name:'Compliance inspection & report',price:450},
   ];
   const PRD=[
-    {id:'mp1',name:'Commercial access panel',price:180,cost:70},
-    {id:'mp2',name:'HEPA filter (commercial)',price:140,cost:55},
-    {id:'mp3',name:'Grease containment tray',price:95,cost:38},
-    {id:'mp4',name:'Backdraft damper',price:120,cost:48},
+    {id:'mp1',name:'Commercial access panel',price:180},
+    {id:'mp2',name:'HEPA filter (commercial)',price:140},
+    {id:'mp3',name:'Grease containment tray',price:95},
+    {id:'mp4',name:'Backdraft damper',price:120},
   ];
   const LEADS=['Property manager referral','Facilities RFP','Existing contract','Trade show'];
   const cust=[
@@ -406,6 +419,7 @@ async function loadData(opts) {
       if(isOwner())CRM_USERS=await dbListUsers();
     }catch(e){console.error('users load error',e);window._usersErr=''+e;}
     try{await loadExpenses();}catch(e){console.error('expenses load error',e);}
+    try{await loadJobCosts();}catch(e){console.error('job costs load error',e);}
     updateBrandUI();
 
     Object.keys(LOCATIONS).forEach(loc=>{
