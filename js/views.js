@@ -14,7 +14,7 @@ function showView(v){
     invoices:['Invoices & Receipts','Every invoice and receipt, found fast'],
     financials:['Financials','Revenue, cost & profit'],
     expenses:['Expenses','What the business spends'],
-    catalog:['Services & Products','What you offer and what it costs'],
+    catalog:['Services & Products','What you offer and what you charge'],
     users:['Users','Who can sign in and what they see'],
     settings:['Settings','Business & automation'],
   };
@@ -51,7 +51,7 @@ function renderDashboard(){
   const financialStats=typeof hasPerm==='function'&&hasPerm('financials')?`
   <div class="grid3" style="margin-bottom:18px">
     <div class="stat"><div class="stat-label"><i class="ti ti-cash"></i> Gross revenue</div><div class="stat-val">${money(gross)}</div><div class="stat-foot">All time</div></div>
-    <div class="stat accent-red"><div class="stat-label"><i class="ti ti-receipt"></i> Cost of goods</div><div class="stat-val">${money(cogs)}</div><div class="stat-foot">Materials</div></div>
+    <div class="stat accent-red"><div class="stat-label"><i class="ti ti-receipt"></i> Job expenses</div><div class="stat-val">${money(cogs)}</div><div class="stat-foot">Expenses linked to jobs</div></div>
     <div class="stat accent-green"><div class="stat-label"><i class="ti ti-trending-up"></i> Profit</div><div class="stat-val">${money(profit)}</div><div class="stat-foot">${margin}% margin</div></div>
   </div>`:'';
   const canC=hasPerm('customers'),canJ=hasPerm('jobs'),canT=hasPerm('tasks');
@@ -308,13 +308,13 @@ function renderFinancials(){
     const cost=arr.reduce((s,j)=>s+jobCost(j),0);
     const profit=gross-cost;
     const margin=gross?Math.round(profit/gross*100):0;
-    html+=`<div class="card"><div class="card-head" style="margin-bottom:14px"><div style="font-weight:700;font-size:17px;letter-spacing:-.01em">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} \u00b7 ${margin}% margin</span></div><div class="grid3"><div class="stat"><div class="stat-label">Gross revenue</div><div class="stat-val sm">${money(gross)}</div></div><div class="stat accent-red"><div class="stat-label">Cost of goods</div><div class="stat-val sm">${money(cost)}</div></div><div class="stat accent-green"><div class="stat-label">Profit</div><div class="stat-val sm">${money(profit)}</div></div></div></div>`;
+    html+=`<div class="card"><div class="card-head" style="margin-bottom:14px"><div style="font-weight:700;font-size:17px;letter-spacing:-.01em">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} \u00b7 ${margin}% margin</span></div><div class="grid3"><div class="stat"><div class="stat-label">Gross revenue</div><div class="stat-val sm">${money(gross)}</div></div><div class="stat accent-red"><div class="stat-label">Job expenses</div><div class="stat-val sm">${money(cost)}</div></div><div class="stat accent-green"><div class="stat-label">Profit</div><div class="stat-val sm">${money(profit)}</div></div></div></div>`;
   });
   return html;
 }
 function exportFinancialsCsv(){
   const completed=jobs.filter(j=>j.status==='completed');
-  const rows=[['Date','Customer','Services','Products','Gross','Cost','Profit','Payment']];
+  const rows=[['Date','Customer','Services','Products','Gross','Job expenses','Profit','Payment']];
   completed.forEach(j=>{const cost=jobCost(j);rows.push([j.date,j.customerName,j.services.map(svcName).join('; '),j.products.map(svcName).join('; '),j.total||0,cost,(j.total||0)-cost,j.payment||'']);});
   downloadCsv('klean-ventz-financials.csv',rows);
 }
@@ -331,37 +331,31 @@ function renderCatalog(){
   return `
   <div class="card">
     <div class="card-head"><div class="eyebrow"><i class="ti ti-tools"></i> Services</div><button class="btn btn-sm" onclick="addCatalogItem('service')"><i class="ti ti-plus"></i> Add service</button></div>
-    <p class="hint" style="margin-bottom:14px">Set what you charge and what each one costs you. Margin updates automatically and feeds the dashboard profit.</p>
-    <div class="svc-head"><span></span><span>Item</span><span>Charge</span><span>Cost</span><span>Margin</span><span></span></div>
+    <p class="hint" style="margin-bottom:14px">Set what you charge for each one. Job costs come from the expenses you link to each job in the Expenses tab.</p>
+    <div class="svc-head"><span></span><span>Item</span><span>Charge</span><span></span></div>
     ${SERVICES.map(s=>catalogRow('service',s)).join('')}
   </div>
   <div class="card">
     <div class="card-head"><div class="eyebrow"><i class="ti ti-package"></i> Products</div><button class="btn btn-sm" onclick="addCatalogItem('product')"><i class="ti ti-plus"></i> Add product</button></div>
-    <div class="cat-head"><span></span><span>Item</span><span>Charge</span><span>Cost</span><span>Margin</span><span></span></div>
+    <div class="cat-head"><span></span><span>Item</span><span>Charge</span><span></span></div>
     ${PRODUCTS.map(p=>catalogRow('product',p)).join('')}
   </div>`;
 }
 function catalogRow(type,it){
   if(type==='service'){
-    const margin=(it.price||0)-(it.cost||0);
     const nm=esc(it.name||'');
     return `<div class="svc-row" draggable="true" ondragstart="catalogDragStart(event,this,'${it.id}','service')" ondragend="catalogDragEnd(event,this)" ondragover="catalogDragOver(event,this,'${it.id}','service')" ondragleave="catalogDragLeave(event,this)" ondrop="catalogDrop(event,this,'${it.id}','service')">
     <span class="cat-drag-handle" title="Drag to reorder" onmousedown="catalogDragEnable(true)" onmouseup="catalogDragEnable(false)"><i class="ti ti-grip-vertical"></i></span>
     <input class="cat-name" type="text" autocomplete="off" value="${nm}" onchange="updateCatalog('service','${it.id}','name',this.value)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.price||0}" onchange="updateCatalog('service','${it.id}','price',parseFloat(this.value)||0)">
-    <input class="cat-num" type="number" autocomplete="off" value="${it.cost||0}" onchange="updateCatalog('service','${it.id}','cost',parseFloat(this.value)||0)">
-    <span class="cat-margin ${margin>=0?'pos':'neg'}">${money(margin)}</span>
     <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove \u201c${jsq(nm)}\u201d from the catalog?',()=>deleteCatalog('service','${jsq(it.id)}'))"><i class="ti ti-trash"></i></button>
   </div>`;
   }
-  const margin=(it.price||0)-(it.cost||0);
   const nm=esc(it.name||'');
   return `<div class="cat-row" draggable="true" ondragstart="catalogDragStart(event,this,'${it.id}','product')" ondragend="catalogDragEnd(event,this)" ondragover="catalogDragOver(event,this,'${it.id}','product')" ondragleave="catalogDragLeave(event,this)" ondrop="catalogDrop(event,this,'${it.id}','product')">
     <span class="cat-drag-handle" title="Drag to reorder" onmousedown="catalogDragEnable(true)" onmouseup="catalogDragEnable(false)"><i class="ti ti-grip-vertical"></i></span>
     <input class="cat-name" type="text" autocomplete="off" value="${nm}" onchange="updateCatalog('${type}','${it.id}','name',this.value)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.price||0}" onchange="updateCatalog('${type}','${it.id}','price',parseFloat(this.value)||0)">
-    <input class="cat-num" type="number" autocomplete="off" value="${it.cost||0}" onchange="updateCatalog('${type}','${it.id}','cost',parseFloat(this.value)||0)">
-    <span class="cat-margin ${margin>=0?'pos':'neg'}">${money(margin)}</span>
     <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove \u201c${jsq(esc(it.name||''))}\u201d from the catalog?',()=>deleteCatalog('${type}','${jsq(it.id)}'))"><i class="ti ti-trash"></i></button>
   </div>`;
 }
@@ -377,7 +371,7 @@ async function updateCatalog(type,id,field,val){
   const it=catalogList(type).find(x=>String(x.id)===String(id));
   if(!it)return;
   try{
-    const payload={name:it.name,price:it.price||0,cost:it.cost||0};
+    const payload={name:it.name,price:it.price||0};
     payload[field]=val;
     const updated=await dbUpdate(catalogTable(type),id,payload);
     if(!updated)throw new Error('No item returned');
@@ -394,7 +388,7 @@ async function deleteCatalog(type,id){
   }catch(err){console.error('deleteCatalog error',err);toast('Error removing item');}
 }
 async function addCatalogItem(type){
-  const payload={id:(type==='service'?'svc':'prd')+Date.now(),name:type==='service'?'New service':'New product',price:0,cost:0,location:activeLoc};
+  const payload={id:(type==='service'?'svc':'prd')+Date.now(),name:type==='service'?'New service':'New product',price:0,location:activeLoc};
   try{
     const created=await dbInsert(catalogTable(type),payload);
     if(!created)throw new Error('No item returned');

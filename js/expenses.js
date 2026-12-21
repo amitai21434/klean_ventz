@@ -5,6 +5,7 @@
    'expenses' section read or change these (and the receipt photos).
    ============================================================ */
 let EXPENSES=[];
+let EXPENSES_LOADED=false;
 let EXPENSE_CATS=[];
 let EXP_MONTH=String(new Date().getMonth()+1).padStart(2,'0'); // '' = all months
 let EXP_YEAR=String(new Date().getFullYear());                  // '' = all years
@@ -14,9 +15,9 @@ const EXP_COLORS=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#
 const EXP_COLOR_EXTRA='#9A958C';
 
 async function loadExpenses(){
-  if(typeof hasPerm!=='function'||!hasPerm('expenses')){EXPENSES=[];EXPENSE_CATS=[];return;}
+  if(typeof hasPerm!=='function'||!hasPerm('expenses')){EXPENSES=[];EXPENSE_CATS=[];EXPENSES_LOADED=false;return;}
   const [rows,cats]=await Promise.all([dbList('expenses'),dbList('expense_categories','id')]);
-  EXPENSES=rows;EXPENSE_CATS=cats;
+  EXPENSES=rows;EXPENSE_CATS=cats;EXPENSES_LOADED=true;
 }
 function expCatNames(){return EXPENSE_CATS.map(c=>c.name);}
 function expCatColor(name){

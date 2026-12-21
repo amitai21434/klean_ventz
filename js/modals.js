@@ -676,7 +676,7 @@ async function sjSaveNewService(btn){
   if(!name)return;
   setBtnLoading(btn,true);
   try{
-    const svc=await dbInsert('services',{id:'svc'+Date.now(),name,price,cost:0,location:activeLoc});
+    const svc=await dbInsert('services',{id:'svc'+Date.now(),name,price,location:activeLoc});
     SERVICES.push(svc);
     const list=document.getElementById('sj-services-list');
     if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="svc-${svc.id}" checked onchange="sjQtySync('${svc.id}')"><label for="svc-${svc.id}">${tEsc(svc.name)}</label><span class="svc-qty-ctl" id="sqc-${svc.id}" style="display:inline-flex"><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${svc.id}',-1)">−</button><span class="svc-qty-val" id="sqv-${svc.id}">1</span><button type="button" class="svc-qty-btn" onclick="sjQtyAdj('${svc.id}',1)">+</button></span><input type="number" class="svc-price-override" id="spo-${svc.id}" placeholder="${svc.price}" title="Price" style="display:inline-block"><span class="price" id="spl-${svc.id}" style="display:none">${money(svc.price)}</span>`;list.appendChild(row);}
@@ -693,7 +693,7 @@ async function sjSaveNewProduct(btn){
   if(!name)return;
   setBtnLoading(btn,true);
   try{
-    const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,cost:0,location:activeLoc});
+    const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,location:activeLoc});
     PRODUCTS.push(prd);
     const list=document.getElementById('sj-products-list');
     if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="prd-${prd.id}" checked><label for="prd-${prd.id}">${tEsc(prd.name)}</label><span class="price">${money(prd.price)}</span>`;list.appendChild(row);}
@@ -710,7 +710,7 @@ async function csSaveNewService(btn){
   if(!name)return;
   setBtnLoading(btn,true);
   try{
-    const svc=await dbInsert('services',{id:'svc'+Date.now(),name,price,cost:0,location:activeLoc});
+    const svc=await dbInsert('services',{id:'svc'+Date.now(),name,price,location:activeLoc});
     SERVICES.push(svc);
     const list=document.getElementById('cs-services-list');
     if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="cs-${svc.id}" checked onchange="csQtySync('${svc.id}');recalcCompleteTotal()"><label for="cs-${svc.id}">${tEsc(svc.name)}</label><span class="svc-qty-ctl" id="csqc-${svc.id}" style="display:inline-flex"><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${svc.id}',-1)">−</button><span class="svc-qty-val" id="csqv-${svc.id}">1</span><button type="button" class="svc-qty-btn" onclick="csQtyAdj('${svc.id}',1)">+</button></span><input type="number" class="svc-price-override" id="cspo-${svc.id}" value="${svc.price}" placeholder="${svc.price}" title="Line total" oninput="recalcCompleteTotal()" style="display:inline-block"><span class="price" id="cspl-${svc.id}" style="display:none">${money(svc.price)}</span>`;list.appendChild(row);}
@@ -728,7 +728,7 @@ async function csSaveNewProduct(btn){
   if(!name)return;
   setBtnLoading(btn,true);
   try{
-    const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,cost:0,location:activeLoc});
+    const prd=await dbInsert('products',{id:'prd'+Date.now(),name,price,location:activeLoc});
     PRODUCTS.push(prd);
     const list=document.getElementById('cs-products-list');
     if(list){const row=document.createElement('div');row.className='check-row';row.innerHTML=`<input type="checkbox" id="cp-${prd.id}" checked onchange="recalcCompleteTotal()"><label for="cp-${prd.id}">${tEsc(prd.name)}</label><span class="price">${money(prd.price)}</span>`;list.appendChild(row);}
