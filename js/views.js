@@ -44,7 +44,7 @@ function renderDashboard(){
   const todayJobs=liveJobs().filter(j=>j.date===today).sort((a,b)=>a.time>b.time?1:-1);
   const scheduled=jobs.filter(j=>j.status==='scheduled').length;
   const completedJobs=jobs.filter(j=>j.status==='completed');
-  const gross=completedJobs.reduce((s,j)=>s+(j.total||0),0);
+  const gross=completedJobs.reduce((s,j)=>s+jobRevenue(j),0);
   const cogs=completedJobs.reduce((s,j)=>s+jobCost(j),0);
   const profit=gross-cogs;
   const margin=gross?Math.round(profit/gross*100):0;
@@ -304,18 +304,19 @@ function renderFinancials(){
   if(!keys.length){html+='<div class="card"><div class="empty"><i class="ti ti-chart-bar"></i>No completed jobs yet \u2014 your numbers will appear here as you complete jobs.</div></div>';return html;}
   keys.forEach(k=>{
     const arr=groups[k];
-    const gross=arr.reduce((s,j)=>s+(j.total||0),0);
+    const gross=arr.reduce((s,j)=>s+jobRevenue(j),0);
+    const tax=arr.reduce((s,j)=>s+jobTax(j),0);
     const cost=arr.reduce((s,j)=>s+jobCost(j),0);
     const profit=gross-cost;
     const margin=gross?Math.round(profit/gross*100):0;
-    html+=`<div class="card"><div class="card-head" style="margin-bottom:14px"><div style="font-weight:700;font-size:17px;letter-spacing:-.01em">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} \u00b7 ${margin}% margin</span></div><div class="grid3"><div class="stat"><div class="stat-label">Gross revenue</div><div class="stat-val sm">${money(gross)}</div></div><div class="stat accent-red"><div class="stat-label">Job expenses</div><div class="stat-val sm">${money(cost)}</div></div><div class="stat accent-green"><div class="stat-label">Profit</div><div class="stat-val sm">${money(profit)}</div></div></div></div>`;
+    html+=`<div class="card"><div class="card-head" style="margin-bottom:14px"><div style="font-weight:700;font-size:17px;letter-spacing:-.01em">${periodLabel(k,finPeriod)}</div><span class="badge badge-ink">${arr.length} job${arr.length!==1?'s':''} \u00b7 ${margin}% margin</span></div><div class="grid3"><div class="stat"><div class="stat-label">Gross revenue</div><div class="stat-val sm">${money(gross)}</div></div><div class="stat accent-red"><div class="stat-label">Job expenses</div><div class="stat-val sm">${money(cost)}</div></div><div class="stat accent-green"><div class="stat-label">Profit</div><div class="stat-val sm">${money(profit)}</div></div></div><div class="fin-tax"><i class="ti ti-receipt-tax"></i> Sales tax collected <strong class="mono">${money2(tax)}</strong> <span class="cell-sub">· not counted in revenue or profit</span></div></div>`;
   });
   return html;
 }
 function exportFinancialsCsv(){
   const completed=jobs.filter(j=>j.status==='completed');
-  const rows=[['Date','Customer','Services','Products','Gross','Job expenses','Profit','Payment']];
-  completed.forEach(j=>{const cost=jobCost(j);rows.push([j.date,j.customerName,j.services.map(svcName).join('; '),j.products.map(svcName).join('; '),j.total||0,cost,(j.total||0)-cost,j.payment||'']);});
+  const rows=[['Date','Customer','Services','Products','Gross (before tax)','Sales tax','Total charged','Job expenses','Profit','Payment']];
+  completed.forEach(j=>{const cost=jobCost(j);const rev=round2(jobRevenue(j));rows.push([j.date,j.customerName,j.services.map(svcName).join('; '),j.products.map(svcName).join('; '),rev,jobTax(j),j.total||0,cost,round2(rev-cost),j.payment||'']);});
   downloadCsv('klean-ventz-financials.csv',rows);
 }
 
@@ -504,6 +505,7 @@ function renderSettings(){
       <div class="field-row"><div class="field" style="margin:0"><label>Phone</label><input type="text" id="set-phone" value="${esc(SETTINGS.phone)}"></div><div class="field" style="margin:0"><label>Website</label><input type="text" id="set-website" value="${esc(SETTINGS.website)}"></div></div>
       <div class="field"><label>Email</label><input type="email" id="set-email" value="${esc(SETTINGS.email)}" placeholder="your@email.com"></div>
       <div class="field"><label>Google review link</label><input type="url" id="set-review" value="${esc(SETTINGS.googleReviewUrl)}"></div>
+      <div class="field"><label>Sales tax rate <span class="optional-tag">% — added to jobs when they're completed</span></label><input type="number" id="set-taxrate" step="0.001" min="0" max="99" value="${taxRateNow()}" style="max-width:140px"><p class="hint" style="margin-top:4px">Changing it only affects jobs completed from now on.</p></div>
       <div class="field"><label>Google Maps API key <span class="optional-tag">for address autocomplete</span></label><input type="text" id="set-mapskey" value="${esc(SETTINGS.googleMapsApiKey||'')}" placeholder="AIza…" autocomplete="off"><p class="hint" style="margin-top:6px">From Google Cloud: enable <strong>Maps JavaScript API</strong> and <strong>Places API (New)</strong>, and restrict the key to this site’s address.</p></div>
       <button class="btn btn-primary" onclick="saveSettings(this)"><i class="ti ti-check"></i> Save changes</button>
       ${renderPasswordSettings()}
@@ -536,6 +538,9 @@ async function saveSettings(btn){
     googleReviewUrl: document.getElementById('set-review').value.trim()||SETTINGS.googleReviewUrl,
     googleMapsApiKey: document.getElementById('set-mapskey').value.trim()
   };
+  const tr=parseFloat(document.getElementById('set-taxrate')?.value);
+  if(isNaN(tr)||tr<0||tr>=100)return toast('Enter a sales tax rate between 0 and 99');
+  payload.salesTaxRate=tr;
   setBtnLoading(btn,true,'Saving…');
   try{
     const updated=await dbSaveSettings(payload);

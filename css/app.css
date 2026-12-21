@@ -975,3 +975,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 .line-on-btn{opacity:.75;font-weight:500}
 .callout-red{background:var(--red-bg);border:1px solid var(--red-line);color:var(--red)}
 .callout-red strong{color:var(--red)}
+
+.cs-totals{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-ctl);padding:10px 14px;margin-bottom:14px;display:grid;gap:4px;font-size:13.5px}
+.cs-totals .row{display:flex;justify-content:space-between;color:var(--ink-700)}
+.cs-totals .row.grand{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;font-weight:700;font-size:17px;color:var(--ink-900)}
+.fin-tax{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--ink-700);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tax-toggle{display:flex;gap:10px;align-items:center;margin-bottom:10px;cursor:pointer;font-size:13.5px}
+.tax-toggle input{width:18px;height:18px;flex:none}

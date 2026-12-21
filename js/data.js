@@ -3,7 +3,7 @@
    ============================================================ */
 const LOGO_SRC='assets/logo.jpg';
 const GOOGLE_REVIEW_URL='https://g.page/r/CdVVCz82yKK2EAE/review';
-let SETTINGS={businessName:'Klean Ventz',businessSub:'Dryer Vent Cleaning & Installation LLC',phone:'732-808-3637',website:'kleanventz.com',email:'',googleReviewUrl:GOOGLE_REVIEW_URL};
+let SETTINGS={businessName:'Klean Ventz',businessSub:'Dryer Vent Cleaning & Installation LLC',phone:'732-808-3637',website:'kleanventz.com',email:'',googleReviewUrl:GOOGLE_REVIEW_URL,salesTaxRate:6.625};
 function sortByOrder(arr,order){if(!order||!order.length)return arr;const strs=order.map(String);const map=new Map(arr.map(x=>[String(x.id),x]));const sorted=strs.map(id=>map.get(id)).filter(Boolean);arr.forEach(x=>{if(!strs.includes(String(x.id)))sorted.push(x);});return sorted;}
 
 let SERVICES = [];
@@ -28,6 +28,13 @@ async function loadJobCosts(){
   (data||[]).forEach(r=>{JOB_COSTS[r.job_id]=Number(r.total)||0;});
 }
 function priceOf(j,id){const ov=j.servicePrices&&j.servicePrices[id];const s=SERVICES.find(x=>x.id===id);return ov!=null?ov:(s?s.price||0:0);}
+/* sales tax: the rate in Settings is used when a job is saved/completed; each job keeps the rate and
+   amount it was charged, so changing the rate later never changes old jobs. j.total includes the tax. */
+function round2(n){return Math.round((Number(n)||0)*100)/100;}
+function taxRateNow(){const r=Number(SETTINGS.salesTaxRate);return isNaN(r)?6.625:r;}
+function fmtRate(r){return String(Math.round((Number(r)||0)*1000)/1000)+'%';}
+function jobTax(j){return Number(j&&j.taxAmount)||0;}
+function jobRevenue(j){return (Number(j&&j.total)||0)-jobTax(j);}
 /* product price for this job: the price typed on the job, else the catalog price */
 function prdPriceOf(j,id){const ov=j&&j.productPrices&&j.productPrices[id];if(ov!=null&&ov!=='')return Number(ov)||0;const p=PRODUCTS.find(x=>x.id===id);return p?p.price||0:0;}
 function jobCharge(j){let t=j.surchargeAmt||0;(j.services||[]).forEach(id=>{t+=priceOf(j,id)*qtyOf(j,id);});(j.products||[]).forEach(id=>{if(PRODUCTS.some(x=>x.id===id))t+=prdPriceOf(j,id);});return t;}

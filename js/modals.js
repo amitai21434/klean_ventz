@@ -940,9 +940,10 @@ function openCompleteJob(id){
     <div id="cs-new-prd-form" style="display:none;margin:6px 0 4px;padding:8px;background:var(--surface-2);border-radius:8px"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="text" id="cs-np-name" placeholder="Product name" style="flex:2;min-width:120px"><input type="number" id="cs-np-price" placeholder="Price" style="flex:1;min-width:72px"><button type="button" class="btn btn-sm btn-primary" onclick="csSaveNewProduct(this)">Add</button><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='none'">Cancel</button></div></div>
     <div style="margin-bottom:6px"><button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('cs-new-prd-form').style.display='';document.getElementById('cs-np-name').focus()"><i class="ti ti-plus"></i> Add new product</button></div>
     <div class="section-title" style="margin-top:16px">Payment</div>
-    <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Charge total</label><input type="number" id="cs-total" value="${jobCharge(j)}" oninput="updateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="cs-discount" value="${j.discount||''}" placeholder="0" oninput="updateNet()"></div></div>
+    <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Subtotal <span class="optional-tag">services &amp; products</span></label><input type="number" id="cs-total" value="${jobCharge(j)}" oninput="updateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="cs-discount" value="${j.discount||''}" placeholder="0" oninput="updateNet()"></div></div>
     <div class="field"><label>Discount reason <span class="optional-tag">optional</span></label><input type="text" id="cs-discount-reason" value="${esc(j.discountReason||'')}" placeholder="e.g. repeat customer"></div>
-    <div class="callout callout-ink" style="margin-bottom:14px;justify-content:space-between;align-items:center"><span style="font-weight:600;color:var(--ink-900)">Net collected</span><span class="mono" id="cs-net" style="font-size:18px;font-weight:700;color:var(--ink-900)">${money2(jobCharge(j))}</span></div>
+    <label class="tax-toggle"><input type="checkbox" id="cs-chargetax" ${j.chargeTax===false?'':'checked'} onchange="updateNet()"><span><strong>Charge sales tax</strong> <span class="cell-sub">turn off for out-of-state jobs</span></span></label>
+    <div class="cs-totals" id="cs-totals"><div class="row"><span>Subtotal</span><span class="mono" id="cs-t-sub"></span></div><div class="row" id="cs-t-disc-row" style="color:var(--red)"><span>Discount</span><span class="mono" id="cs-t-disc"></span></div><div class="row"><span id="cs-t-tax-lbl">Sales tax (${fmtRate(taxRateNow())})</span><span class="mono" id="cs-t-tax"></span></div><div class="row grand"><span>Total</span><span class="mono" id="cs-net"></span></div></div>
     <label style="display:block;margin-bottom:7px">Payment method <span class="optional-tag">pick one or more — enter amount if split</span></label>
     <div class="pay-opts">${PAYMENT_METHODS.map(m=>`<div class="pay-opt-wrap"><div class="pay-opt" id="pay-${m}" onclick="togglePay('${m}')">${m}</div><input type="number" class="pay-amt" id="pamt-${m}" placeholder="$" style="display:none" oninput="syncPayLabel()"></div>`).join('')}</div>
     <div class="section-title" style="margin-top:18px">Job record</div>
@@ -954,7 +955,7 @@ function openCompleteJob(id){
     <div class="field" style="margin:0"><label>Next service due in</label><select id="cs-next">${NEXT_SERVICE.map(m=>`<option value="${m}" ${(j.nextServiceMonths||12)===m?'selected':''}>${m} months</option>`).join('')}</select></div>
   </div>
   <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" style="color:var(--red)" onclick="openCancelJob(${id})"><i class="ti ti-calendar-x"></i> Cancel job</button><button class="btn" onclick="closeModal()">Close</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn btn-success" id="cs-complete-btn" onclick="completeJob(${id},this)"><i class="ti ti-check"></i> Complete &amp; send invoice</button></div>`,'wide');
-  setTimeout(()=>initPayments(j.payment||''),0);
+  setTimeout(()=>{initPayments(j.payment||'');updateNet();},0);
 }
 function csQtySync(id){const cb=document.getElementById('cs-'+id);const on=cb?.checked;const ctl=document.getElementById('csqc-'+id);if(ctl)ctl.style.display=on?'inline-flex':'none';const cpo=document.getElementById('cspo-'+id);if(cpo){cpo.style.display=on?'inline-block':'none';if(on&&!cpo.value){const s=SERVICES.find(x=>x.id===id);if(s)cpo.value=s.price||0;}}const cpl=document.getElementById('cspl-'+id);if(cpl)cpl.style.display=on?'none':'';if(!on){const v=document.getElementById('csqv-'+id);if(v)v.textContent='1';}recalcCompleteTotal();}
 function csQtyAdj(id,d){const el=document.getElementById('csqv-'+id);if(!el)return;const oldQ=parseInt(el.textContent||'1')||1;const q=Math.max(1,oldQ+d);const s=SERVICES.find(x=>x.id===id);const cpo=document.getElementById('cspo-'+id);if(cpo){const curTotal=parseFloat(cpo.value);const unit=isNaN(curTotal)?(s?s.price||0:0):curTotal/oldQ;cpo.value=unit*q;}el.textContent=q;recalcCompleteTotal();}
@@ -1018,7 +1019,9 @@ function initPayments(str){
   });
   syncPayLabel();
 }
-function updateNet(){const t=parseFloat(document.getElementById('cs-total').value)||0;const d=parseFloat(document.getElementById('cs-discount').value)||0;const el=document.getElementById('cs-net');if(el)el.textContent=money2(Math.max(0,t-d));}
+/* subtotal - discount = taxable; tax on that; total = taxable + tax */
+function csTotals(){const sub=parseFloat(document.getElementById('cs-total')?.value)||0;const disc=Math.min(sub,Math.max(0,parseFloat(document.getElementById('cs-discount')?.value)||0));const on=document.getElementById('cs-chargetax')?.checked!==false;const rate=on?taxRateNow():0;const taxable=Math.max(0,sub-disc);const tax=round2(taxable*rate/100);return {sub,disc,on,rate,tax,total:round2(taxable+tax)};}
+function updateNet(){const t=csTotals();const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};set('cs-t-sub',money2(t.sub));set('cs-t-disc','-'+money2(t.disc));const dr=document.getElementById('cs-t-disc-row');if(dr)dr.style.display=t.disc?'':'none';set('cs-t-tax',t.on?money2(t.tax):'Off');set('cs-t-tax-lbl',t.on?'Sales tax ('+fmtRate(t.rate)+')':'Sales tax');set('cs-net',money2(t.total));}
 function hydrateJobModal(j){
   j.services=SERVICES.filter(s=>document.getElementById('cs-'+s.id)?.checked).map(s=>s.id);
   j.serviceQtys=csGetQtys();
@@ -1029,7 +1032,7 @@ function hydrateJobModal(j){
   j.surchargeAmt=parseFloat(document.getElementById('cs-surcharge-amt').value)||0;
   j.discount=parseFloat(document.getElementById('cs-discount').value)||0;
   j.discountReason=document.getElementById('cs-discount-reason').value;
-  j.total=Math.max(0,(parseFloat(document.getElementById('cs-total').value)||0)-j.discount);
+  const tt=csTotals();j.discount=tt.disc;j.chargeTax=tt.on;j.taxRate=tt.rate;j.taxAmount=tt.tax;j.total=tt.total;
   j.payment=getPaymentString();
   j.techNotes=document.getElementById('cs-notes').value;
   j.customerNote=document.getElementById('cs-customernote')?.value||'';
@@ -1103,6 +1106,9 @@ async function saveJobEdits(id,btn){
       discount:j.discount,
       discountReason:j.discountReason,
       total:j.total,
+      chargeTax:j.chargeTax!==false,
+      taxRate:j.taxRate,
+      taxAmount:j.taxAmount,
       payment:j.payment,
       servicePrices:j.servicePrices||{},
       techNotes:j.techNotes,
@@ -1139,6 +1145,9 @@ async function completeJob(id,btn){
       discount:j.discount,
       discountReason:j.discountReason,
       total:j.total,
+      chargeTax:j.chargeTax!==false,
+      taxRate:j.taxRate,
+      taxAmount:j.taxAmount,
       payment:j.payment,
       servicePrices:j.servicePrices||{},
       techNotes:j.techNotes,
@@ -1207,7 +1216,7 @@ function openCompletedJob(j){
   <div class="sheet-body">
     <div class="grid2" style="margin-bottom:16px">
       <div class="stat"><div class="stat-label">Date</div><div class="stat-val sm">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</div></div>
-      <div class="stat accent-green"><div class="stat-label">Total collected</div><div class="stat-val sm">${money(j.total)}</div></div>
+      <div class="stat accent-green"><div class="stat-label">Total</div><div class="stat-val sm">${money2(j.total||0)}</div>${jobTax(j)?`<div class="stat-foot">incl. ${money2(jobTax(j))} sales tax (${fmtRate(j.taxRate)})</div>`:''}</div>
     </div>
     <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''} ${callLineBadge(cc)}</div></div>
     <div style="display:grid;gap:10px;font-size:13.5px">
@@ -1378,7 +1387,7 @@ function openInvoice(id){
   (j.products||[]).forEach(function(pid){const p=PRODUCTS.find(x=>x.id===pid);if(p){const pr=prdPriceOf(j,pid);subtotal+=pr;rows+=invRow(p.name,pr);}});
   if(j.surchargeAmt){subtotal+=j.surchargeAmt;rows+=invRow('Above 2nd floor surcharge',j.surchargeAmt);}
   const discount=j.discount||0;
-  const total=(typeof j.total==='number'&&j.total)?j.total:Math.max(0,subtotal-discount);
+  const total=(typeof j.total==='number'&&j.total)?j.total:round2(Math.max(0,subtotal-discount)+jobTax(j));
   const invNo='KV-'+(j.date||'').replace(/-/g,'')+'-'+String(j.id).padStart(3,'0');
   const billName=((c.firstName||'')+' '+(c.lastName||'')).trim()||c.contactName||j.customerName;
   const statusBox=paid
@@ -1399,6 +1408,7 @@ function openInvoice(id){
     <div class="inv-totals">
       <div class="row"><span class="cell-sub">Subtotal</span><span>${money2(subtotal)}</span></div>
       ${discount?`<div class="row" style="color:var(--red)"><span>Discount${j.discountReason?' ('+esc(j.discountReason)+')':''}</span><span>-${money2(discount)}</span></div>`:''}
+      ${jobTax(j)?`<div class="row"><span class="cell-sub">Sales tax (${fmtRate(j.taxRate)})</span><span>${money2(jobTax(j))}</span></div>`:''}
       <div class="row grand"><span>Total</span><span>${money2(total)}</span></div>
     </div>
     <div style="margin-top:16px">${statusBox}</div>
