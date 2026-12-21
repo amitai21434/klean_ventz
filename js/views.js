@@ -41,7 +41,7 @@ function renderDashboard(){
   const tasks=getDashboardTasks();
   const todoToday=getTodayTasks();
   const upcoming=getUpcoming();
-  const todayJobs=jobs.filter(j=>j.date===today).sort((a,b)=>a.time>b.time?1:-1);
+  const todayJobs=liveJobs().filter(j=>j.date===today).sort((a,b)=>a.time>b.time?1:-1);
   const scheduled=jobs.filter(j=>j.status==='scheduled').length;
   const completedJobs=jobs.filter(j=>j.status==='completed');
   const gross=completedJobs.reduce((s,j)=>s+(j.total||0),0);
@@ -212,7 +212,7 @@ function renderJobs(){
     <td data-label="Services"><span class="cell-sub truncate">${esc(j.services.map(svcName).join(', '))}</span></td>
     <td data-label="Status"><span class="badge ${statusBadge(j.status)}">${j.status}</span>${j.payment&&j.payment.toLowerCase().includes('check')?`<span style="display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;background:${j.checkDeposited?'var(--green-bg)':'var(--amber-bg)'};color:${j.checkDeposited?'var(--green)':'var(--amber)'};border:1px solid ${j.checkDeposited?'var(--green-line)':'var(--amber-line)'}"><i class="ti ti-${j.checkDeposited?'circle-check':'clock-hour-3'}" style="font-size:11px"></i> ${j.checkDeposited?'Deposited':'Deposit pending'}</span>`:''}</td>
     <td data-label="Total" class="cell-mono">${j.total?money(j.total):'\u2014'}</td>
-    <td data-label="" style="text-align:right">${j.status==='scheduled'?`<button class="btn btn-sm btn-success" onclick="event.stopPropagation();openCompleteJob(${j.id})"><i class="ti ti-check"></i> Complete</button>`:`<button class="btn btn-sm" onclick="event.stopPropagation();openInvoice(${j.id})"><i class="ti ti-file-text"></i> ${isPaidJob(j)?'Receipt':'Invoice'}</button>`}</td>
+    <td data-label="" style="text-align:right">${j.status==='cancelled'?(j.cancelReason?`<span class="cell-sub">${esc(j.cancelReason)}</span>`:''):j.status==='scheduled'?`<button class="btn btn-sm btn-success" onclick="event.stopPropagation();openCompleteJob(${j.id})"><i class="ti ti-check"></i> Complete</button>`:`<button class="btn btn-sm" onclick="event.stopPropagation();openInvoice(${j.id})"><i class="ti ti-file-text"></i> ${isPaidJob(j)?'Receipt':'Invoice'}</button>`}</td>
   </tr>`).join('')}</tbody></table></div></div>`;
 }
 function exportJobsCsv(){
@@ -239,7 +239,7 @@ function renderMonth(){
   const monthName=['January','February','March','April','May','June','July','August','September','October','November','December'][month];
   const firstDay=new Date(year,month,1).getDay();const daysInMonth=new Date(year,month+1,0).getDate();
   const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;
-  const jobDates={};jobs.forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
+  const jobDates={};liveJobs().forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
   let cells='';['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{cells+='<div class="cal-head">'+d+'</div>';});
   for(let i=0;i<firstDay;i++)cells+='<div class="cal-day blank"></div>';
   for(let d=1;d<=daysInMonth;d++){const key=prefix+String(d).padStart(2,'0');const hasJob=jobDates[d];cells+=`<div class="cal-day${hasJob?' has-job':''}${key===todayKey?' today':''}" onclick="openCalDay('${key}')"><span class="daynum">${d}</span>${hasJob?`<span class="jobpill">${hasJob} job${hasJob>1?'s':''}</span>`:''}</div>`;}
@@ -255,7 +255,7 @@ function layoutDay(dayJobs){
 }
 
 function renderDaySchedule(){
-  const key=calDate;const dayJobs=jobs.filter(j=>j.date===key);
+  const key=calDate;const dayJobs=liveJobs().filter(j=>j.date===key);
   const H0=7,HH=60,GUT=58;
   const evs=layoutDay(dayJobs);
   const maxEnd=evs.reduce((m,e)=>Math.max(m,e.end),H0*60);
@@ -274,7 +274,7 @@ function renderWeek(){
   const start=weekStartKey(calDate);
   const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
   const H0=7,HH=48,GUT=44,COLW=128;
-  const dayEvs=days.map(k=>layoutDay(jobs.filter(j=>j.date===k)));
+  const dayEvs=days.map(k=>layoutDay(liveJobs().filter(j=>j.date===k)));
   const maxEnd=dayEvs.reduce((m,evs)=>evs.reduce((mm,e)=>Math.max(mm,e.end),m),H0*60);
   const H1=Math.max(20,Math.ceil(maxEnd/60));
   const totalW=GUT+7*COLW;const totalH=(H1-H0)*HH+10;

@@ -756,7 +756,7 @@ function renderSjMonth(){
   const monthName=['January','February','March','April','May','June','July','August','September','October','November','December'][month];
   const firstDay=new Date(year,month,1).getDay();const daysInMonth=new Date(year,month+1,0).getDate();
   const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;
-  const jobDates={};jobs.forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
+  const jobDates={};liveJobs().forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
   let cells='';['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{cells+='<div class="cal-head">'+d+'</div>';});
   for(let i=0;i<firstDay;i++)cells+='<div class="cal-day blank"></div>';
   for(let d=1;d<=daysInMonth;d++){const key=prefix+String(d).padStart(2,'0');const hasJob=jobDates[d];cells+=`<div class="cal-day${hasJob?' has-job':''}${key===todayKey?' today':''}" onclick="sjOpenCalDay('${key}')"><span class="daynum">${d}</span>${hasJob?`<span class="jobpill">${hasJob}</span>`:''}</div>`;}
@@ -767,7 +767,7 @@ function renderSjWeek(){
   const start=weekStartKey(SJ_CAL_DATE);
   const days=[];for(let i=0;i<6;i++)days.push(addDays(start,i));
   const H0=7,HH=48,GUT=44,COLW=118;
-  const dayEvs=days.map(k=>layoutDay(jobs.filter(j=>j.date===k)));
+  const dayEvs=days.map(k=>layoutDay(liveJobs().filter(j=>j.date===k)));
   const maxEnd=dayEvs.reduce((m,evs)=>evs.reduce((mm,e)=>Math.max(mm,e.end),m),H0*60);
   const H1=Math.max(20,Math.ceil(maxEnd/60));
   const totalW=GUT+6*COLW;const totalH=(H1-H0)*HH+10;
@@ -782,7 +782,7 @@ function renderSjWeek(){
 }
 
 function renderSjDay(){
-  const key=SJ_CAL_DATE;const dayJobs=jobs.filter(j=>j.date===key);
+  const key=SJ_CAL_DATE;const dayJobs=liveJobs().filter(j=>j.date===key);
   const H0=7,HH=60,GUT=58;
   const evs=layoutDay(dayJobs);
   const maxEnd=evs.reduce((m,e)=>Math.max(m,e.end),H0*60);
@@ -902,7 +902,7 @@ function saveJob(btn){
 }
 
 /* ---------------------------------------------------------- JOB OPEN / COMPLETE */
-function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;if(j.status==='completed'){openCompletedJob(j);return;}openCompleteJob(id);}
+function openJob(id){const j=jobs.find(x=>x.id===id);if(!j)return;if(j.status==='completed'){openCompletedJob(j);return;}if(j.status==='cancelled'){openCancelledJob(j);return;}openCompleteJob(id);}
 
 function openCompleteJob(id){
   const j=jobs.find(x=>x.id===id);if(!j)return;paymentSet=new Set();
@@ -938,7 +938,7 @@ function openCompleteJob(id){
     <div class="field"><label>Photos <span class="optional-tag">before / after</span></label>${j.photos&&j.photos.length?`<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">${j.photos.map(url=>`<img src="${esc(url)}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" alt="">`).join('')}</div>`:''}<input type="file" id="cs-photos" accept="image/*" multiple onchange="previewSelectedPhotos(this)"><div id="cs-photos-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div></div>
     <div class="field" style="margin:0"><label>Next service due in</label><select id="cs-next">${NEXT_SERVICE.map(m=>`<option value="${m}" ${(j.nextServiceMonths||12)===m?'selected':''}>${m} months</option>`).join('')}</select></div>
   </div>
-  <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Cancel</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn" onclick="completeJob(${id},this,true)"><i class="ti ti-check"></i> Complete only</button><button class="btn btn-success" id="cs-complete-btn" onclick="completeJob(${id},this,false)"><i class="ti ti-check"></i> Complete &amp; send receipt</button></div>`,'wide');
+  <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" style="color:var(--red)" onclick="openCancelJob(${id})"><i class="ti ti-calendar-x"></i> Cancel job</button><button class="btn" onclick="closeModal()">Close</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn btn-success" id="cs-complete-btn" onclick="completeJob(${id},this)"><i class="ti ti-check"></i> Complete &amp; send invoice</button></div>`,'wide');
   setTimeout(()=>initPayments(j.payment||''),0);
 }
 function csQtySync(id){const cb=document.getElementById('cs-'+id);const on=cb?.checked;const ctl=document.getElementById('csqc-'+id);if(ctl)ctl.style.display=on?'inline-flex':'none';const cpo=document.getElementById('cspo-'+id);if(cpo){cpo.style.display=on?'inline-block':'none';if(on&&!cpo.value){const s=SERVICES.find(x=>x.id===id);if(s)cpo.value=s.price||0;}}const cpl=document.getElementById('cspl-'+id);if(cpl)cpl.style.display=on?'none':'';if(!on){const v=document.getElementById('csqv-'+id);if(v)v.textContent='1';}recalcCompleteTotal();}
@@ -970,7 +970,7 @@ function togglePay(m){
   syncPayLabel();
 }
 function syncPayLabel(){
-  const hasInv=[...paymentSet].includes('Invoice');
+  const hasInv=!paymentSet.size||[...paymentSet].includes('Invoice');
   const cb=document.getElementById('cs-complete-btn');
   if(cb)cb.innerHTML=`<i class="ti ti-check"></i> Complete &amp; send ${hasInv?'invoice':'receipt'}`;
 }
@@ -1105,7 +1105,7 @@ async function saveJobEdits(id,btn){
   finally{setBtnLoading(btn,false);}
 }
 
-async function completeJob(id,btn,skipEmail=false){
+async function completeJob(id,btn){
   const j=jobs.find(x=>x.id===id);if(!j)return;
   setBtnLoading(btn,true,'Completing…');
   try{
@@ -1146,11 +1146,11 @@ async function completeJob(id,btn,skipEmail=false){
     }
     // the dashboard raises 'Service due' from nextDue a week ahead; no separate reminder needed
     await clearCustomerReminders(j.customerId);
-    let emailSent=false;
-    if(!skipEmail)emailSent=await sendJobEmail('completed',j,cust);
+    const emailSent=await sendJobEmail('completed',j,cust);
+    if(emailSent)await markCompletedEmailSent(j);
     const isInv=!isPaidJob(j);
     closeModal();
-    toast(skipEmail?'Job completed — no email sent':(emailSent?(isInv?'Complete — invoice & review sent':'Complete — receipt & review sent'):'Complete'+(emailFailNote()||' — email not sent')));
+    toast(emailSent?(isInv?'Complete — invoice & review link sent':'Complete — receipt & review link sent'):'Job completed'+(emailFailNote()||' — email not sent'));
     showView('jobs');showSuccessFlourish();
   }catch(err){console.error('completeJob error',err);toast('Error completing job');}
   finally{setBtnLoading(btn,false);}
@@ -1204,9 +1204,123 @@ function openCompletedJob(j){
       ${j.photos&&j.photos.length?`<div><span class="cell-sub">Photos</span><div style="display:flex;gap:8px;margin-top:5px;flex-wrap:wrap">${j.photos.map(url=>`<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="Job photo"></a>`).join('')}</div></div>`:''}
       <div><span class="cell-sub">Next service due</span><div style="font-weight:600">${j.nextServiceMonths} months \u00b7 ${cc.nextDue?fmtDate(cc.nextDue):'\u2014'}</div></div>
     </div>
-    <div class="callout callout-green" style="margin-top:16px"><i class="ti ti-mail-fast"></i><div><strong>Sent automatically:</strong> ${sentLine}</div></div>
+    ${j.completedEmailSentAt?`<div class="callout callout-green" style="margin-top:16px"><i class="ti ti-mail-fast"></i><div><strong>Emailed:</strong> ${sentLine} \u00b7 ${fmtDate(String(j.completedEmailSentAt).slice(0,10))}</div></div>`
+      :`<div class="callout callout-amber" style="margin-top:16px;align-items:center"><i class="ti ti-mail-off"></i><div style="flex:1"><strong>No email on record</strong> for this job${cc.email?'':' \u2014 the customer has no email address'}.</div>${cc.email?`<button class="btn btn-sm" onclick="resendCompletedEmail(${j.id},this)"><i class="ti ti-send"></i> Email ${isPaidJob(j)?'receipt':'invoice'} now</button>`:''}</div>`}
   </div>
-  <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${j.id},true)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();openInvoice(${j.id})"><i class="ti ti-file-text"></i> View ${isPaidJob(j)?'receipt':'invoice'}</button></div>`);
+  <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${j.id},true)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="confirmUndoComplete(${j.id})"><i class="ti ti-arrow-back-up"></i> Undo complete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="closeModal();openInvoice(${j.id})"><i class="ti ti-file-text"></i> View ${isPaidJob(j)?'receipt':'invoice'}</button></div>`);
+}
+async function markCompletedEmailSent(j){
+  try{const u=await dbUpdate('jobs',j.id,{completedEmailSentAt:new Date().toISOString()});if(u)Object.assign(j,u);}
+  catch(err){console.error('markCompletedEmailSent error',err);}
+}
+async function resendCompletedEmail(id,btn){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  const cust=customers.find(c=>c.id===j.customerId);
+  setBtnLoading(btn,true,'Sending\u2026');
+  const ok=await sendJobEmail('completed',j,cust);
+  if(ok)await markCompletedEmailSent(j);
+  setBtnLoading(btn,false);
+  toast(ok?(isPaidJob(j)?'Receipt & review link sent':'Invoice & review link sent'):'Email not sent'+emailFailNote());
+  if(ok){closeModal();openCompletedJob(j);}
+}
+
+/* ---------- undo complete: back to booked ---------- */
+function confirmUndoComplete(id){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  confirmAction(`Put this job back to booked?${j.completedEmailSentAt?' The '+(isPaidJob(j)?'receipt':'invoice')+' email already sent can\u2019t be recalled.':''} Payment and notes stay on the job.`,()=>undoCompleteJob(id),'Undo complete','ti-arrow-back-up');
+}
+async function undoCompleteJob(id){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  try{
+    const updated=await dbUpdate('jobs',id,{status:'scheduled'});
+    if(!updated)throw new Error('No job returned');
+    Object.assign(j,updated);
+    const cust=customers.find(c=>c.id===j.customerId);
+    if(cust){
+      // last service / next due come from the customer's latest remaining completed job
+      const prev=jobs.filter(x=>x.customerId===cust.id&&x.status==='completed'&&x.id!==id).sort((a,b)=>a.date>b.date?-1:1)[0];
+      await updateCustomerFields(cust,{
+        jobs:Math.max(0,(cust.jobs||0)-1),
+        lastService:prev?prev.date:null,
+        nextDue:prev?addMonths(prev.date,prev.nextServiceMonths||cust.nextServiceMonths||12):null
+      });
+    }
+    toast('Job is back to booked');
+    showView(currentView);
+    openCompleteJob(id);
+  }catch(err){console.error('undoCompleteJob error',err);toast('Error undoing complete');}
+}
+
+/* ---------- cancel job ---------- */
+const CANCEL_REASONS=['Customer cancelled','Rescheduling later','Price too high','Went with another company','No longer needed','No-show / not home','Weather'];
+function openCancelJob(id){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  const cc=customers.find(x=>x.id===j.customerId)||{};
+  showModal(`${headX('Cancel job',esc(nameOf(cc))+' \u00b7 '+fmtDate(j.date)+' '+fmtTime(j.time))}
+  <div class="sheet-body">
+    <div class="field"><label>Reason</label>
+      <select id="cx-reason" onchange="document.getElementById('cx-other-wrap').style.display=this.value==='__other'?'':'none';if(this.value==='__other')document.getElementById('cx-other').focus()">
+        <option value="">Pick a reason\u2026</option>${CANCEL_REASONS.map(r=>`<option>${esc(r)}</option>`).join('')}<option value="__other">Other\u2026</option>
+      </select>
+      <div id="cx-other-wrap" style="display:none;margin-top:8px"><input type="text" id="cx-other" placeholder="Type the reason"></div>
+    </div>
+    <div class="field"><label>Follow up with this customer?</label>
+      <div class="segmented" id="cx-follow"><button type="button" onclick="cxFollow(true)">Yes</button><button type="button" class="on" onclick="cxFollow(false)">No</button></div>
+      <div id="cx-date-wrap" style="display:none;margin-top:10px"><label style="display:block;margin-bottom:6px">Call them on</label><input type="date" id="cx-date" min="${dOff(0)}" value="${addDays(dOff(0),7)}"><div class="hint" style="margin-top:6px">It shows up in Today\u2019s calls on that day.</div></div>
+    </div>
+    <p class="hint" style="margin:0">The job stays on record marked cancelled. No reminder email goes out for it.</p>
+  </div>
+  <div class="sheet-foot"><button class="btn" onclick="closeModal();openCompleteJob(${id})">Back</button><button class="btn btn-primary" style="background:var(--red);border-color:var(--red)" onclick="cancelJob(${id},this)"><i class="ti ti-calendar-x"></i> Cancel job</button></div>`);
+}
+function cxFollow(on){
+  document.querySelectorAll('#cx-follow button').forEach((b,i)=>b.classList.toggle('on',on?i===0:i===1));
+  document.getElementById('cx-date-wrap').style.display=on?'':'none';
+}
+async function cancelJob(id,btn){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  const sel=document.getElementById('cx-reason').value;
+  const reason=sel==='__other'?document.getElementById('cx-other').value.trim():sel;
+  if(!reason)return toast(sel==='__other'?'Type the reason':'Pick a reason');
+  const follow=document.querySelector('#cx-follow button.on')?.textContent==='Yes';
+  const date=follow?document.getElementById('cx-date').value:'';
+  if(follow&&!date)return toast('Pick the follow-up date');
+  setBtnLoading(btn,true,'Cancelling\u2026');
+  try{
+    const updated=await dbUpdate('jobs',id,{status:'cancelled',cancelReason:reason,cancelledAt:new Date().toISOString()});
+    if(!updated)throw new Error('No job returned');
+    Object.assign(j,updated);
+    if(follow)await upsertReminder(j.customerId,date,'Follow up \u2014 cancelled job ('+reason+')',null);
+    closeModal();
+    toast('Job cancelled'+(follow?' \u2014 call set for '+fmtDate(date):''));
+    showView(currentView);
+  }catch(err){console.error('cancelJob error',err);toast('Error cancelling job');}
+  finally{setBtnLoading(btn,false);}
+}
+function openCancelledJob(j){
+  const cc=customers.find(x=>x.id===j.customerId)||{};
+  const rem=reminders.find(r=>r.customerId===j.customerId&&/cancelled job/i.test(r.reason||''));
+  showModal(`${headX('Cancelled job',esc(nameOf(cc)))}
+  <div class="sheet-body">
+    <div class="callout callout-red" style="margin-bottom:16px"><i class="ti ti-calendar-x"></i><div><strong>Cancelled</strong>${j.cancelledAt?' on '+fmtDate(String(j.cancelledAt).slice(0,10)):''}<div style="margin-top:2px">Reason: ${esc(j.cancelReason||'\u2014')}</div></div></div>
+    <div style="display:grid;gap:10px;font-size:13.5px">
+      <div><span class="cell-sub">Was booked for</span><div style="font-weight:600">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</div></div>
+      <div><span class="cell-sub">Services</span><div style="font-weight:600">${esc(j.services.map(id=>svcQtyName(id,j.serviceQtys)).join(', ')||'\u2014')}</div></div>
+      <div><span class="cell-sub">Address</span><div style="font-weight:600">${addressLink(cc.address)} ${callLineBadge(cc)}</div></div>
+      <div><span class="cell-sub">Follow-up call</span><div style="font-weight:600">${rem?fmtDate(rem.dueDate):'None set'}</div></div>
+    </div>
+  </div>
+  <div class="sheet-foot"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${j.id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="restoreCancelledJob(${j.id},this)"><i class="ti ti-arrow-back-up"></i> Restore to booked</button></div>`);
+}
+async function restoreCancelledJob(id,btn){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  setBtnLoading(btn,true,'Restoring\u2026');
+  try{
+    const updated=await dbUpdate('jobs',id,{status:'scheduled',cancelReason:null,cancelledAt:null});
+    if(!updated)throw new Error('No job returned');
+    Object.assign(j,updated);
+    toast('Job restored to booked');showView(currentView);openCompleteJob(id);
+  }catch(err){console.error('restoreCancelledJob error',err);toast('Error restoring job');}
+  finally{setBtnLoading(btn,false);}
 }
 async function toggleCheckDeposited(id,val){
   try{
