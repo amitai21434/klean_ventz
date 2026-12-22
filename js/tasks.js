@@ -45,22 +45,29 @@ function taskSort(a,b){
 }
 
 /* ---------------------------------------------------------- PAGE */
-function taskGroupCards(taskList,emptyMsg){
-  const open=taskList.filter(t=>!t.done).sort(taskSort);
+/* Open = due now: overdue first (in red), then today, then to-dos with no date.
+   calls = follow-up / service-due calls (from allTaskItems) that are due now. */
+function dueNowCalls(){const today=dOff(0);return allTaskItems().filter(it=>it.kind!=='todo'&&it.date<=today);}
+function callDueRow(it){const today=dOff(0);const od=it.date<today;const badge=od?`<span class="badge badge-red">Overdue ${daysBetween(today,it.date)}d</span>`:'<span class="badge badge-amber">Today</span>';
+  return `<div class="task-call-row${od?' is-overdue':''}">${taskItemRow(it,true)}${badge}</div>`;}
+function taskGroupCards(taskList,emptyMsg,calls){
+  calls=calls||[];const today=dOff(0);
+  const open=taskList.filter(t=>!t.done&&taskState(t)!=='upcoming').sort(taskSort);
   const groups=[
     ['overdue','Overdue','ti-alert-triangle'],
     ['today','Today','ti-clock-hour-4'],
-    ['upcoming','Upcoming','ti-calendar'],
     ['nodate','No date','ti-inbox'],
   ];
   let lists='';
   groups.forEach(([key,label,icon])=>{
     const items=open.filter(t=>taskState(t)===key);
-    if(!items.length)return;
-    lists+=`<div class="card"><div class="card-head" style="margin-bottom:6px"><div class="eyebrow" style="${key==='overdue'?'color:var(--red)':''}"><i class="ti ${icon}" ${key==='overdue'?'style="color:var(--red)"':''}></i> ${label}</div><span class="badge ${key==='overdue'?'badge-red':'badge-ink'}">${items.length}</span></div>${items.map(taskListRow).join('')}</div>`;
+    const cs=key==='overdue'?calls.filter(it=>it.date<today):key==='today'?calls.filter(it=>it.date===today):[];
+    if(!items.length&&!cs.length)return;
+    const od=key==='overdue';
+    lists+=`<div class="card${od?' card-overdue':''}"><div class="card-head" style="margin-bottom:6px"><div class="eyebrow" style="${od?'color:var(--red)':''}"><i class="ti ${icon}" ${od?'style="color:var(--red)"':''}></i> ${label}</div><span class="badge ${od?'badge-red':'badge-ink'}">${items.length+cs.length}</span></div>${items.map(t=>taskListRow(t,od)).join('')}${cs.map(callDueRow).join('')}</div>`;
   });
-  if(!open.length){
-    lists=`<div class="card"><div class="empty"><i class="ti ti-checklist"></i>${emptyMsg||'No tasks.'}</div></div>`;
+  if(!lists){
+    lists=`<div class="card"><div class="empty"><i class="ti ti-checklist"></i>${emptyMsg||'Nothing due right now.'}</div></div>`;
   }
   return lists;
 }
@@ -70,13 +77,15 @@ function taskGroupCards(taskList,emptyMsg){
 let TASK_FILTER='open';
 function setTaskFilter(f){TASK_FILTER=f;document.getElementById('content').innerHTML=renderTasks();}
 function taskFilterBar(){return `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span class="eyebrow" style="margin:0">Show</span><div class="segmented">${[['open','Open'],['upcoming','Upcoming']].map(x=>`<button class="${TASK_FILTER===x[0]?'on':''}" onclick="setTaskFilter('${x[0]}')">${x[1]}</button>`).join('')}</div></div>`;}
+const UPCOMING_DAYS=14;
 function renderUpcomingTasks(){
   const today=dOff(0);
-  const items=allTaskItems().filter(it=>it.date>today);
-  if(!items.length)return `<div class="card"><div class="empty"><i class="ti ti-calendar"></i>Nothing scheduled after today.</div></div>`;
+  const end=addDays(today,UPCOMING_DAYS);
+  const items=allTaskItems().filter(it=>it.date>today&&it.date<=end);
+  if(!items.length)return `<div class="card"><div class="empty"><i class="ti ti-calendar"></i>Nothing due in the next ${UPCOMING_DAYS} days.</div></div>`;
   const mo=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const groups={};items.forEach(it=>{const k=it.date.slice(0,7);(groups[k]=groups[k]||[]).push(it);});
-  return `<p class="hint" style="margin:0 0 10px">${items.length} upcoming \u2014 to-dos plus follow-up and service-due calls, every date after today.</p>`+Object.keys(groups).sort().map(k=>{const [y,m]=k.split('-');return `<div class="card"><div class="card-head" style="margin-bottom:6px"><div class="eyebrow"><i class="ti ti-calendar"></i> ${mo[+m-1]} ${y}</div><span class="badge badge-ink">${groups[k].length}</span></div>${groups[k].map(it=>taskItemRow(it,true)).join('')}</div>`;}).join('');
+  return `<p class="hint" style="margin:0 0 10px">${items.length} upcoming \u2014 to-dos plus follow-up and service-due calls, due in the next ${UPCOMING_DAYS} days (through ${fmtDate(end)}).</p>`+Object.keys(groups).sort().map(k=>{const [y,m]=k.split('-');return `<div class="card"><div class="card-head" style="margin-bottom:6px"><div class="eyebrow"><i class="ti ti-calendar"></i> ${mo[+m-1]} ${y}</div><span class="badge badge-ink">${groups[k].length}</span></div>${groups[k].map(it=>taskItemRow(it,true)).join('')}</div>`;}).join('');
 }
 
 function renderTasks(){
@@ -102,21 +111,21 @@ function renderTasks(){
     });
     return `${quickAdd}${taskFilterBar()}
     <div class="grid2" style="align-items:start;margin-top:0">
-      <div><div class="section-title" style="margin-bottom:10px"><i class="ti ti-user-circle"></i> My tasks</div>${taskGroupCards(myTasks,'No tasks yet. Add your first one above.')}</div>
+      <div><div class="section-title" style="margin-bottom:10px"><i class="ti ti-user-circle"></i> My tasks</div>${taskGroupCards(myTasks,'Nothing due right now.',dueNowCalls())}</div>
       <div>${workerCols||'<div class="card"><div class="empty"><i class="ti ti-users"></i>No workers yet. Add people in the Users tab.</div></div>'}</div>
     </div>`;
   }
 
-  return `${quickAdd}${taskFilterBar()}${taskGroupCards(tasks,'No tasks yet. Add your first one above \u2014 anything you need to remember to do.')}`;
+  return `${quickAdd}${taskFilterBar()}${taskGroupCards(tasks,'Nothing due right now.',dueNowCalls())}`;
 }
 
-function taskListRow(t){
+function taskListRow(t,overdue){
   const [bc,bl]=taskBadge(t);
   const c=taskCust(t);
   const meta=[];
   if(t.date)meta.push(fmtDate(t.date)+(t.time?' \u00b7 '+fmtTime(t.time):''));
   else meta.push('No date set');
-  return `<div class="todo-row">
+  return `<div class="todo-row${overdue?' is-overdue':''}">
     <button class="todo-check" title="Mark done" onclick="event.stopPropagation();openTaskDone(${t.id})"><i class="ti ti-circle"></i></button>
     <div class="todo-main" onclick="openTaskModal(${t.id})">
       <div class="todo-text">${tEsc(t.text)}</div>
