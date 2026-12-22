@@ -174,6 +174,8 @@ function jsq(v){return esc(String(v??'').replace(/\\/g,'\\\\').replace(/'/g,"\\'
 /* first letter of each word (after a space or hyphen) uppercase, rest untouched: 'mcDonald' -> 'McDonald'. The database applies the same rule on save. */
 function capName(v){return String(v??'').replace(/(^|[\s-])(\S)/g,(m,a,b)=>a+b.toUpperCase());}
 const CAP_NAME_FIELDS=['firstName','lastName','contactName'];
+/* "Check #1042" instead of "Check" on receipts when a check number was entered */
+function paidLine(j){const p=String(j&&j.payment||'');const n=j&&j.checkNumber?String(j.checkNumber).trim():'';return n&&p.includes('Check')?p.replace('Check','Check #'+n):p;}
 function isPaidJob(j){return !!(j&&j.payment&&!j.payment.includes('Invoice'));}
 function workerLabel(u){return (u&&(u.name||u.email))||'';}
 /* auto 'Next service due' reminders (created by older versions) duplicate the service-due logic and hide its 1-week heads-up */

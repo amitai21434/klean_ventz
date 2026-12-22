@@ -52,11 +52,12 @@ Deno.serve(async (req) => {
       if (!match || !match.length) return json({ error: "Recipient is not a customer email" }, 403);
     }
     if (replyTo && String(replyTo).toLowerCase() !== gmailUser.toLowerCase()) replyTo = undefined;
-    // Optional attachments: [{ filename, content (base64) }], e.g. the PDF receipt
+    // Optional attachments: [{ filename, content (base64) }]: the PDF receipt plus, when the job's
+    // "include photos" switch is on, up to 10 job photos
     if (Array.isArray(body.attachments)) {
       attachments = body.attachments
         .filter((a: any) => a && a.filename && a.content)
-        .slice(0, 5)
+        .slice(0, 11)
         .map((a: any) => ({ filename: String(a.filename), content: String(a.content), encoding: "base64" }));
     }
   }

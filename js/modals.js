@@ -510,9 +510,9 @@ function openAddPastJob(customerId){
     <div class="callout callout-ink" style="margin-bottom:14px;justify-content:space-between;align-items:center"><span style="font-weight:600;color:var(--ink-900)">Net collected</span><span class="mono" id="ap-net" style="font-size:18px;font-weight:700;color:var(--ink-900)">$0.00</span></div>
     <label style="display:block;margin-bottom:7px">Payment method <span class="optional-tag">pick one or more</span></label>
     <div class="pay-opts">${PAYMENT_METHODS.map(m=>`<div class="pay-opt-wrap"><div class="pay-opt" id="pay-${m}" onclick="togglePay('${m}')">${m}</div><input type="number" class="pay-amt" id="pamt-${m}" placeholder="$" style="display:none" oninput="syncPayLabel()"></div>`).join('')}</div>
+    <div class="field" id="pay-checkno-wrap" style="display:none;margin-top:10px;max-width:240px"><label>Check number</label><input type="text" id="pay-checkno" inputmode="numeric" autocomplete="off" placeholder="e.g. 1042"></div>
     <div class="section-title" style="margin-top:18px">Notes</div>
     <div class="field"><label>Tech notes</label><textarea id="ap-notes" placeholder="What was done…"></textarea></div>
-    <div class="field"><label>Note to customer <span class="optional-tag">shown on invoice/receipt</span></label><textarea id="ap-customernote"></textarea></div>
   </div>
   <div class="sheet-foot"><button class="btn" onclick="closeModal();openCustomer(${customerId})">Cancel</button><button class="btn btn-primary" onclick="saveAddPastJob(${customerId},this)"><i class="ti ti-history"></i> Save past job</button></div>`);
 }
@@ -547,9 +547,9 @@ async function saveAddPastJob(customerId,btn){
     discount, discountReason:'',
     total,
     payment:getPaymentString(),
+    checkNumber:checkNoValue(),
     notes:'',
     techNotes:document.getElementById('ap-notes').value,
-    customerNote:document.getElementById('ap-customernote').value,
     techName:document.getElementById('ap-tech')?.value||'',
     nextServiceMonths,
     location:activeLoc
@@ -943,18 +943,19 @@ function openCompleteJob(id){
     <div class="field-row" style="margin-bottom:10px"><div class="field" style="margin:0"><label>Subtotal <span class="optional-tag">services &amp; products</span></label><input type="number" id="cs-total" value="${jobCharge(j)}" oninput="updateNet()"></div><div class="field" style="margin:0"><label>Discount <span class="optional-tag">optional</span></label><input type="number" id="cs-discount" value="${j.discount||''}" placeholder="0" oninput="updateNet()"></div></div>
     <div class="field"><label>Discount reason <span class="optional-tag">optional</span></label><input type="text" id="cs-discount-reason" value="${esc(j.discountReason||'')}" placeholder="e.g. repeat customer"></div>
     <label class="tax-toggle"><input type="checkbox" id="cs-chargetax" ${j.chargeTax===false?'':'checked'} onchange="updateNet()"><span><strong>Charge sales tax</strong> <span class="cell-sub">turn off for out-of-state jobs</span></span></label>
-    <div class="cs-totals" id="cs-totals"><div class="row"><span>Subtotal</span><span class="mono" id="cs-t-sub"></span></div><div class="row" id="cs-t-disc-row" style="color:var(--red)"><span>Discount</span><span class="mono" id="cs-t-disc"></span></div><div class="row"><span id="cs-t-tax-lbl">Sales tax (${fmtRate(taxRateNow())})</span><span class="mono" id="cs-t-tax"></span></div><div class="row grand"><span>Total</span><span class="mono" id="cs-net"></span></div></div>
+    <div class="cs-totals" id="cs-totals"><div class="row"><span>Subtotal</span><span class="mono" id="cs-t-sub"></span></div><div class="row" id="cs-t-disc-row" style="color:var(--red)"><span>Discount</span><span class="mono" id="cs-t-disc"></span></div><div class="row"><span id="cs-t-tax-lbl">Sales tax (${fmtRate(taxRateNow())})</span><span class="mono" id="cs-t-tax"></span></div><div class="row grand"><span>Job total</span><span class="mono" id="cs-net"></span></div></div>
     <label style="display:block;margin-bottom:7px">Payment method <span class="optional-tag">pick one or more — enter amount if split</span></label>
     <div class="pay-opts">${PAYMENT_METHODS.map(m=>`<div class="pay-opt-wrap"><div class="pay-opt" id="pay-${m}" onclick="togglePay('${m}')">${m}</div><input type="number" class="pay-amt" id="pamt-${m}" placeholder="$" style="display:none" oninput="syncPayLabel()"></div>`).join('')}</div>
+    <div class="field" id="pay-checkno-wrap" style="display:none;margin-top:10px;max-width:240px"><label>Check number</label><input type="text" id="pay-checkno" inputmode="numeric" autocomplete="off" value="${esc(j.checkNumber||'')}" placeholder="e.g. 1042"></div>
     <div class="section-title" style="margin-top:18px">Job record</div>
     ${cc.notes?`<div class="callout callout-ink" style="margin-bottom:10px"><i class="ti ti-user"></i><div><strong>Customer note:</strong> ${tEsc(cc.notes)}</div></div>`:''}
     ${j.notes?`<div class="callout callout-ink" style="margin-bottom:10px"><i class="ti ti-clipboard"></i><div><strong>Job note:</strong> ${tEsc(j.notes)}</div></div>`:''}
     <div class="field"><label>Tech notes</label><textarea id="cs-notes" placeholder="What you found, what you did\u2026">${esc(j.techNotes||'')}</textarea></div>
-    <div class="field"><label>Note to customer <span class="optional-tag">shown on invoice/receipt</span></label><textarea id="cs-customernote" placeholder="Thank you for your business!">${tEsc(j.customerNote||'')}</textarea></div>
     <div class="field"><label>Photos <span class="optional-tag">before / after</span></label>${j.photos&&j.photos.length?`<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">${j.photos.map(url=>`<img src="${esc(url)}" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" alt="">`).join('')}</div>`:''}<input type="file" id="cs-photos" accept="image/*" multiple onchange="previewSelectedPhotos(this)"><div id="cs-photos-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div></div>
+    ${'<label class="tax-toggle" style="margin-top:-4px"><input type="checkbox" id="cs-emailphotos" '+(j.emailPhotos?'checked':'')+'><span><strong>Include photos in the customer\u2019s email</strong> <span class="cell-sub">off by default</span></span></label>'}
     <div class="field" style="margin:0"><label>Next service due in</label><select id="cs-next">${NEXT_SERVICE.map(m=>`<option value="${m}" ${(j.nextServiceMonths||12)===m?'selected':''}>${m} months</option>`).join('')}</select></div>
   </div>
-  <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" style="color:var(--red)" onclick="openCancelJob(${id})"><i class="ti ti-calendar-x"></i> Cancel job</button><button class="btn" onclick="closeModal()">Close</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn btn-success" id="cs-complete-btn" onclick="completeJob(${id},this)"><i class="ti ti-check"></i> Complete &amp; send invoice</button></div>`,'wide');
+  <div class="sheet-foot" style="flex-wrap:wrap;row-gap:8px"><button class="btn" style="margin-right:auto;color:var(--red)" onclick="confirmDeleteJob(${id},false)"><i class="ti ti-trash"></i> Delete</button><button class="btn" style="color:var(--red)" onclick="openCancelJob(${id})"><i class="ti ti-calendar-x"></i> Cancel job</button><button class="btn" onclick="closeModal()">Close</button><button class="btn" onclick="openRescheduleJob(${id})"><i class="ti ti-calendar-repeat"></i> Reschedule</button><button class="btn" onclick="saveJobEdits(${id},this)"><i class="ti ti-device-floppy"></i> Save</button><button class="btn btn-success" id="cs-complete-btn" onclick="confirmCompleteJob(${id},this)"><i class="ti ti-check"></i> Complete &amp; send invoice</button></div>`,'wide');
   setTimeout(()=>{initPayments(j.payment||'');updateNet();},0);
 }
 function csQtySync(id){const cb=document.getElementById('cs-'+id);const on=cb?.checked;const ctl=document.getElementById('csqc-'+id);if(ctl)ctl.style.display=on?'inline-flex':'none';const cpo=document.getElementById('cspo-'+id);if(cpo){cpo.style.display=on?'inline-block':'none';if(on&&!cpo.value){const s=SERVICES.find(x=>x.id===id);if(s)cpo.value=s.price||0;}}const cpl=document.getElementById('cspl-'+id);if(cpl)cpl.style.display=on?'none':'';if(!on){const v=document.getElementById('csqv-'+id);if(v)v.textContent='1';}recalcCompleteTotal();}
@@ -968,6 +969,8 @@ function recalcCompleteTotal(){
   if(document.getElementById('cs-surcharge')?.checked)t+=parseFloat(document.getElementById('cs-surcharge-amt').value)||0;
   const el=document.getElementById('cs-total');if(el)el.value=t;updateNet();
 }
+function checkNoValue(){return paymentSet.has('Check')?(document.getElementById('pay-checkno')?.value||'').trim():'';}
+function syncCheckNo(){const w=document.getElementById('pay-checkno-wrap');if(w)w.style.display=paymentSet.has('Check')?'':'none';}
 function togglePay(m){
   const opt=document.getElementById('pay-'+m);
   if(paymentSet.has(m)){
@@ -983,6 +986,7 @@ function togglePay(m){
     else{a.style.display='none';a.value='';}
   });
   if(paymentSet.has(m)&&multi){const a=document.getElementById('pamt-'+m);if(a)a.focus();}
+  syncCheckNo();
   syncPayLabel();
 }
 function syncPayLabel(){
@@ -999,7 +1003,7 @@ function getPaymentString(){
 }
 function initPayments(str){
   paymentSet=new Set();
-  if(!str)return;
+  if(!str){syncCheckNo();return;}
   const amounts={};
   const parts=str.split(' · ');
   parts.forEach(part=>{
@@ -1017,6 +1021,7 @@ function initPayments(str){
     if(paymentSet.has(pm)&&multi){a.style.display='';if(amounts[pm])a.value=amounts[pm];}
     else{a.style.display='none';}
   });
+  syncCheckNo();
   syncPayLabel();
 }
 /* subtotal - discount = taxable; tax on that; total = taxable + tax */
@@ -1035,7 +1040,8 @@ function hydrateJobModal(j){
   const tt=csTotals();j.discount=tt.disc;j.chargeTax=tt.on;j.taxRate=tt.rate;j.taxAmount=tt.tax;j.total=tt.total;
   j.payment=getPaymentString();
   j.techNotes=document.getElementById('cs-notes').value;
-  j.customerNote=document.getElementById('cs-customernote')?.value||'';
+  j.checkNumber=checkNoValue();
+  j.emailPhotos=!!document.getElementById('cs-emailphotos')?.checked;
   j.nextServiceMonths=parseInt(document.getElementById('cs-next').value)||12;
   j.durationHours=CS_DURATION;
   j.techName=document.getElementById('cs-tech')?.value||j.techName||'';
@@ -1117,7 +1123,8 @@ async function saveJobEdits(id,btn){
       durationHours:j.durationHours,
       status:j.status,
       techName:j.techName||'',
-      customerNote:j.customerNote||''
+      checkNumber:j.checkNumber||'',
+      emailPhotos:!!j.emailPhotos
     };
     const updated=await dbUpdate('jobs',id,payload);
     if(!updated)throw new Error('No job returned');
@@ -1128,6 +1135,26 @@ async function saveJobEdits(id,btn){
   finally{setBtnLoading(btn,false);}
 }
 
+/* "Are you sure?" on top of the job screen (the form stays as typed). Nothing is saved or sent until Yes. */
+function confirmCompleteJob(id,btn){
+  const j=jobs.find(x=>x.id===id);if(!j)return;
+  const c=customers.find(x=>x.id===j.customerId)||{};
+  const t=csTotals();
+  const isInv=!paymentSet.size||[...paymentSet].includes('Invoice');
+  const doc=isInv?'an invoice':'a receipt';
+  const photos=document.getElementById('cs-emailphotos')?.checked&&((j.photos||[]).length||(document.getElementById('cs-photos')?.files||[]).length);
+  const sendLine=c.email?`${isInv?'An <strong>invoice</strong>':'A <strong>receipt</strong>'} and review link will be emailed to <strong>${esc(c.email)}</strong>${photos?', with the job photos attached':''}.`
+    :`<span style="color:var(--amber)">No email on file \u2014 ${doc} can't be sent. The job will still be marked complete.</span>`;
+  const layer=document.createElement('div');layer.id='confirm-layer';layer.className='scrim confirm-layer';
+  layer.innerHTML=`<div class="sheet confirm-sheet" role="dialog" aria-modal="true"><div class="sheet-head"><div class="sheet-title">Are you sure?</div></div><div class="sheet-body">
+    <div class="confirm-facts"><div><span>Customer</span><strong>${esc(nameOf(c)||j.customerName||'')}</strong></div><div><span>Job total</span><strong class="mono">${money2(t.total)}</strong></div><div><span>Sending</span><strong>${isInv?'Invoice':'Receipt'}</strong></div></div>
+    <p style="margin:12px 0 0">${sendLine}</p></div>
+    <div class="sheet-foot"><button class="btn" onclick="closeConfirmLayer()">Go back</button><button class="btn btn-success" id="confirm-complete-yes"><i class="ti ti-check"></i> Yes, complete${c.email?' &amp; send':''}</button></div></div>`;
+  layer.addEventListener('click',e=>{if(e.target===layer)closeConfirmLayer();});
+  document.body.appendChild(layer);
+  document.getElementById('confirm-complete-yes').onclick=()=>{closeConfirmLayer();completeJob(id,btn);};
+}
+function closeConfirmLayer(){const l=document.getElementById('confirm-layer');if(l)l.remove();}
 async function completeJob(id,btn){
   const j=jobs.find(x=>x.id===id);if(!j)return;
   setBtnLoading(btn,true,'Completing…');
@@ -1156,7 +1183,8 @@ async function completeJob(id,btn){
       durationHours:j.durationHours,
       status:j.status,
       techName:j.techName||'',
-      customerNote:j.customerNote||''
+      checkNumber:j.checkNumber||'',
+      emailPhotos:!!j.emailPhotos
     };
     const updated=await dbUpdate('jobs',id,payload);
     if(!updated)throw new Error('No job returned');
@@ -1216,7 +1244,7 @@ function openCompletedJob(j){
   <div class="sheet-body">
     <div class="grid2" style="margin-bottom:16px">
       <div class="stat"><div class="stat-label">Date</div><div class="stat-val sm">${fmtDate(j.date)} \u00b7 ${fmtTime(j.time)}</div></div>
-      <div class="stat accent-green"><div class="stat-label">Total</div><div class="stat-val sm">${money2(j.total||0)}</div>${jobTax(j)?`<div class="stat-foot">incl. ${money2(jobTax(j))} sales tax (${fmtRate(j.taxRate)})</div>`:''}</div>
+      <div class="stat accent-green"><div class="stat-label">Job total</div><div class="stat-val sm">${money2(j.total||0)}</div>${jobTax(j)?`<div class="stat-foot">incl. ${money2(jobTax(j))} sales tax (${fmtRate(j.taxRate)})</div>`:''}</div>
     </div>
     <div class="callout callout-ink" style="margin-bottom:16px"><i class="ti ti-map-pin"></i><div>${addressLink(cc.address)}${cc.phone?' \u00b7 '+esc(cc.phone):''} ${callLineBadge(cc)}</div></div>
     <div style="display:grid;gap:10px;font-size:13.5px">
@@ -1376,14 +1404,14 @@ async function deleteJobRecord(id,wasCompleted){
 }
 
 /* ---------------------------------------------------------- INVOICE / RECEIPT */
-function invRow(name,amt){return `<tr><td>${esc(name)}</td><td>${money2(amt)}</td></tr>`;}
+function invRow(name,amt,desc){return `<tr><td>${esc(name)}${desc?`<div class="inv-desc">${esc(desc)}</div>`:''}</td><td>${money2(amt)}</td></tr>`;}
 function openInvoice(id){
   const j=jobs.find(x=>x.id===id);if(!j)return;
   const c=customers.find(x=>x.id===j.customerId)||{};
   const paid=isPaidJob(j);
   const docType=paid?'RECEIPT':'INVOICE';
   let rows='';let subtotal=0;
-  (j.services||[]).forEach(function(sid){const s=SERVICES.find(x=>x.id===sid);if(s){const qty=qtyOf(j,sid);const lineTotal=priceOf(j,sid)*qty;subtotal+=lineTotal;rows+=invRow(svcQtyName(sid,j.serviceQtys),lineTotal);}});
+  (j.services||[]).forEach(function(sid){const s=SERVICES.find(x=>x.id===sid);if(s){const qty=qtyOf(j,sid);const lineTotal=priceOf(j,sid)*qty;subtotal+=lineTotal;rows+=invRow(svcQtyName(sid,j.serviceQtys),lineTotal,s.description);}});
   (j.products||[]).forEach(function(pid){const p=PRODUCTS.find(x=>x.id===pid);if(p){const pr=prdPriceOf(j,pid);subtotal+=pr;rows+=invRow(p.name,pr);}});
   if(j.surchargeAmt){subtotal+=j.surchargeAmt;rows+=invRow('Above 2nd floor surcharge',j.surchargeAmt);}
   const discount=j.discount||0;
@@ -1391,13 +1419,13 @@ function openInvoice(id){
   const invNo='KV-'+(j.date||'').replace(/-/g,'')+'-'+String(j.id).padStart(3,'0');
   const billName=((c.firstName||'')+' '+(c.lastName||'')).trim()||c.contactName||j.customerName;
   const statusBox=paid
-    ? '<div class="callout callout-green"><i class="ti ti-circle-check"></i><div><strong>PAID</strong> \u00b7 '+esc(j.payment)+'</div></div>'
+    ? '<div class="callout callout-green"><i class="ti ti-circle-check"></i><div><strong>PAID</strong> \u00b7 '+esc(paidLine(j))+'</div></div>'
     : '<div class="callout callout-amber"><i class="ti ti-clock"></i><div><strong>BALANCE DUE: '+money2(total)+'</strong><div style="font-size:12px;margin-top:2px;color:var(--amber)">Payment options: Cash, Check, Venmo, Zelle, CashApp, Wire</div></div></div>';
   showModal(`
   <div class="sheet-head no-print"><div class="sheet-title">${docType}</div><button class="close-x" onclick="closeModal()"><i class="ti ti-x"></i></button></div>
   <div class="sheet-body invoice" id="invoice-doc">
     <div class="inv-head">
-      <div class="inv-brand"><div class="brand-badge"><img src="${LOGO_SRC}" alt=""></div><div><div class="inv-co">${esc(SETTINGS.businessName)}</div><div class="inv-co-sub">${esc(SETTINGS.businessSub)}</div><div class="inv-co-sub mono">${esc(SETTINGS.phone)} \u00b7 ${esc(SETTINGS.website)}</div></div></div>
+      <div class="inv-brand"><div class="brand-badge"><img src="${LOGO_SRC}" alt=""></div><div><div class="inv-co">${esc(SETTINGS.businessName)}</div><div class="inv-co-sub">${esc(SETTINGS.businessSub)}</div><div class="inv-co-sub mono">${[SETTINGS.phone,SETTINGS.website,SETTINGS.email].filter(Boolean).map(esc).join(' \u00b7 ')}</div></div></div>
       <div><div class="inv-doctype">${docType}</div><div class="inv-meta">No. ${invNo}</div><div class="inv-meta">${fmtDate(j.date)}</div></div>
     </div>
     <div class="inv-parties">
@@ -1412,7 +1440,6 @@ function openInvoice(id){
       <div class="row grand"><span>Total</span><span>${money2(total)}</span></div>
     </div>
     <div style="margin-top:16px">${statusBox}</div>
-    ${j.customerNote?`<div style="margin-top:14px;font-size:12.5px;color:var(--ink-500)"><strong style="color:var(--ink-900)">Note:</strong> ${tEsc(j.customerNote)}</div>`:''}
   </div>
   <div class="sheet-foot no-print"><button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="window.print()"><i class="ti ti-printer"></i> Print / Save as PDF</button></div>`);
 }

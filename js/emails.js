@@ -86,7 +86,25 @@ function completedEmailParts(job,cust){
 async function sendCompletedEmail(job,cust){
   const {subject,html,text}=completedEmailParts(job,cust);
   const pdfBase64=await buildReceiptPdfBase64(job,cust);
-  return sendEmail({to:cust.email,subject,html,text,attachments:[{filename:`${invoiceNumber(job)}.pdf`,content:pdfBase64}]});
+  const attachments=[{filename:`${invoiceNumber(job)}.pdf`,content:pdfBase64}];
+  if(job.emailPhotos)attachments.push(...await jobPhotoAttachments(job));
+  return sendEmail({to:cust.email,subject,html,text,attachments});
+}
+/* job photos (already resized when uploaded), only when the job's "include photos" switch is on.
+   Up to 10 photos and about 15 MB in all, so the email stays deliverable. */
+async function jobPhotoAttachments(job){
+  const out=[];let bytes=0;
+  for(const url of (job.photos||[]).slice(0,10)){
+    try{
+      const blob=await (await fetch(url)).blob();
+      if(bytes+blob.size>15*1024*1024)break;
+      const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(blob);});
+      if(!b64)continue;bytes+=blob.size;
+      const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+      out.push({filename:`photo-${out.length+1}.${ext}`,content:b64});
+    }catch(e){console.error('photo attach error',e);}
+  }
+  return out;
 }
 
 /* kind: 'confirmation' | 'completed'. Returns true if the email went out; on failure remembers why in LAST_EMAIL_ERROR. */
@@ -128,7 +146,7 @@ async function buildReceiptPdfBase64(job,cust){
   if(logo){try{doc.addImage(logo,'JPEG',LX,50,46,46);textX=LX+58;}catch(e){}}
   font('helvetica','bold',16,C.ink900);doc.text(SETTINGS.businessName||'',textX,64);
   font('helvetica','normal',9,C.ink500);doc.text(SETTINGS.businessSub||'',textX,78);
-  font('courier','normal',9,C.ink500);doc.text(`${SETTINGS.phone||''} · ${SETTINGS.website||''}`,textX,90);
+  font('courier','normal',9,C.ink500);doc.text([SETTINGS.phone,SETTINGS.website,SETTINGS.email].filter(Boolean).join(' · '),textX,90);
   font('helvetica','bold',22,C.ink900);doc.text(docType,RX,70,{align:'right'});
   font('courier','normal',9,C.ink500);doc.text(`No. ${invoiceNumber(job)}`,RX,86,{align:'right'});doc.text(job.date||'',RX,98,{align:'right'});
   hline(LX,RX,112,C.ink900,1.5);
@@ -155,16 +173,18 @@ async function buildReceiptPdfBase64(job,cust){
     const s=SERVICES.find(x=>String(x.id)===String(id));if(!s)return;
     const qty=(job.serviceQtys&&job.serviceQtys[id]!=null)?Number(job.serviceQtys[id]):1;
     const price=(job.servicePrices&&job.servicePrices[id]!=null)?Number(job.servicePrices[id]):(s.price||0);
-    subtotal+=price*qty;items.push([qty>1?`${qty}× ${s.name}`:s.name,price*qty]);
+    subtotal+=price*qty;items.push([qty>1?`${qty}× ${s.name}`:s.name,price*qty,s.description||'']);
   });
   (job.products||[]).forEach(id=>{const p=PRODUCTS.find(x=>String(x.id)===String(id));if(p){const pr=prdPriceOf(job,p.id);subtotal+=pr;items.push([p.name,pr]);}});
   if(job.surchargeAmt){subtotal+=job.surchargeAmt;items.push(['Above 2nd floor surcharge',job.surchargeAmt]);}
   if(!items.length){font('helvetica','normal',10,C.ink500);doc.text('No items recorded',LX,y);y+=16;}
-  items.forEach(([name,price])=>{
+  items.forEach(([name,price,desc])=>{
     const lines=doc.splitTextToSize(String(name),340);
     font('helvetica','normal',10,C.ink900);doc.text(lines,LX,y);
     font('courier','normal',10,C.ink900);doc.text(`$${Number(price).toFixed(2)}`,RX,y,{align:'right'});
-    y+=lines.length*12;hline(LX,RX,y-4,C.line);y+=10;
+    y+=lines.length*12;
+    if(desc){const dl=doc.splitTextToSize(String(desc),380);font('helvetica','normal',8.5,C.ink500);doc.text(dl,LX,y);y+=dl.length*10.5+2;}
+    hline(LX,RX,y-4,C.line);y+=10;
   });
 
   // totals
@@ -187,7 +207,7 @@ async function buildReceiptPdfBase64(job,cust){
   // paid / balance due callout
   const calloutH=paid?26:40;
   doc.setFillColor(paid?C.greenBg:C.amberBg);doc.roundedRect(LX,y,FULLW,calloutH,6,6,'F');
-  font('helvetica','bold',10,paid?C.green:C.amber);doc.text(paid?`PAID · ${job.payment}`:`BALANCE DUE: $${Number(total).toFixed(2)}`,LX+12,y+17);
+  font('helvetica','bold',10,paid?C.green:C.amber);doc.text(paid?`PAID · ${paidLine(job)}`:`BALANCE DUE: $${Number(total).toFixed(2)}`,LX+12,y+17);
   if(!paid){font('helvetica','normal',8,C.amber);doc.text('Payment options: Cash, Check, Venmo, Zelle, CashApp, Wire',LX+12,y+30);}
   y+=calloutH+20;
 
@@ -199,7 +219,6 @@ async function buildReceiptPdfBase64(job,cust){
     const lines=doc.splitTextToSize(String(text),FULLW-lw);
     doc.text(lines,LX+lw,y);y+=lines.length*11+8;
   };
-  if(job.customerNote)note('Note:',job.customerNote);
 
   return doc.output('datauristring').split(',')[1];
 }
