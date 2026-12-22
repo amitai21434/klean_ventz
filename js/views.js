@@ -392,6 +392,7 @@ function catalogRow(type,it){
     <input class="cat-name" type="text" autocomplete="off" value="${nm}" onchange="updateCatalog('service','${it.id}','name',this.value)">
     <input class="cat-num" type="number" autocomplete="off" value="${it.price||0}" onchange="updateCatalog('service','${it.id}','price',parseFloat(this.value)||0)">
     <button class="btn btn-sm btn-icon" title="Remove" onclick="confirmAction('Remove \u201c${jsq(nm)}\u201d from the catalog?',()=>deleteCatalog('service','${jsq(it.id)}'))"><i class="ti ti-trash"></i></button>
+    <textarea class="svc-desc" rows="2" placeholder="Description printed under this service on receipts and invoices (optional)" onchange="updateCatalog('service','${it.id}','description',this.value.trim())">${esc(it.description||'')}</textarea>
   </div>`;
   }
   const nm=esc(it.name||'');
@@ -414,7 +415,7 @@ async function updateCatalog(type,id,field,val){
   const it=catalogList(type).find(x=>String(x.id)===String(id));
   if(!it)return;
   try{
-    const payload={name:it.name,price:it.price||0};
+    const payload={name:it.name,price:it.price||0};if(type==='service')payload.description=it.description||null;
     payload[field]=val;
     const updated=await dbUpdate(catalogTable(type),id,payload);
     if(!updated)throw new Error('No item returned');
