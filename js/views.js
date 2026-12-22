@@ -231,7 +231,38 @@ function calNavDay(delta){calDate=addDays(calDate,delta);document.getElementById
 function calNavWeek(delta){calDate=addDays(calDate,7*delta);document.getElementById('content').innerHTML=renderCalendar();}
 function calNavMonth(delta){const p=calDate.split('-');const d=new Date(+p[0],+p[1]-1+delta,1);calDate=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;document.getElementById('content').innerHTML=renderCalendar();}
 function calToday(){calDate=dOff(0);document.getElementById('content').innerHTML=renderCalendar();}
-function calToggle(active){const m=[['month','Month'],['week','Week'],['day','Day']];return `<div class="segmented">${m.map(x=>`<button class="${active===x[0]?'on':''}" onclick="setCalMode('${x[0]}')">${x[1]}</button>`).join('')}</div>`;}
+function calToggle(active){const m=[['month','Month'],['week','Week'],['day','Day']];return `<div class="cal-toggles">${calShowToggle()}<div class="segmented">${m.map(x=>`<button class="${active===x[0]?'on':''}" onclick="setCalMode('${x[0]}')">${x[1]}</button>`).join('')}</div></div>`;}
+
+/* ---- what the calendar shows: jobs, tasks or both. Technicians only ever see jobs.
+   Tasks = to-dos (needs Tasks) + follow-up calls and service-due calls (need Customers), on their
+   due date, with no date limit. The choice is remembered on this device. */
+let calShow=(()=>{try{return localStorage.getItem('kv-cal-show')||'jobs';}catch(e){return 'jobs';}})();
+function calTasksAllowed(){return !isTechnician()&&(hasPerm('tasks')||hasPerm('customers'));}
+function calShowMode(){return calTasksAllowed()&&['jobs','tasks','both'].includes(calShow)?calShow:'jobs';}
+function calShowJobs(){return calShowMode()!=='tasks';}
+function calShowTasks(){return calShowMode()!=='jobs';}
+function setCalShow(m){calShow=m;try{localStorage.setItem('kv-cal-show',m);}catch(e){}document.getElementById('content').innerHTML=renderCalendar();}
+function calShowToggle(){if(!calTasksAllowed())return '';const cur=calShowMode();return `<div class="segmented cal-show">${[['jobs','Jobs'],['tasks','Tasks'],['both','Both']].map(x=>`<button class="${cur===x[0]?'on':''}" onclick="setCalShow('${x[0]}')">${x[1]}</button>`).join('')}</div>`;}
+function crmUserName(id){const u=(CRM_USERS||[]).find(x=>x.id===id);return u?(u.name||u.email||''):'';}
+/* every open task with a date: {date,time,kind:'todo'|'followup'|'service',title,sub,cust,open} */
+function allTaskItems(){
+  const out=[];
+  if(hasPerm('tasks'))(tasks||[]).forEach(t=>{if(t.done||!t.date)return;const c=taskCust(t);const who=isOwner()&&t.assignedTo&&t.assignedTo!==(currentProfile&&currentProfile.id)?crmUserName(t.assignedTo):'';
+    out.push({date:t.date,time:t.time||'',kind:'todo',title:t.text||'Task',sub:[c?nameOf(c):'',who?'For '+who:''].filter(Boolean).join(' \u00b7 '),cust:c,open:`openTaskModal(${t.id})`});});
+  if(hasPerm('customers')&&!isTechnician()){
+    (reminders||[]).forEach(r=>{if(isAutoReminder(r)||!r.dueDate)return;const c=customers.find(x=>x.id===r.customerId);if(!c)return;
+      out.push({date:r.dueDate,time:'',kind:'followup',title:'Call '+nameOf(c),sub:r.reason||'Follow up',cust:c,open:`openCustomer(${c.id})`});});
+    customers.forEach(c=>{if(!c.nextDue||hasScheduledJob(c.id)||hasReminder(c.id))return;const d=c.snoozeUntil&&c.snoozeUntil>c.nextDue?c.snoozeUntil:c.nextDue;
+      out.push({date:d,time:'',kind:'service',title:'Call '+nameOf(c),sub:'Service due',cust:c,open:`openCustomer(${c.id})`});});
+  }
+  return out.sort((a,b)=>a.date!==b.date?(a.date<b.date?-1:1):((a.time||'99')<(b.time||'99')?-1:1));
+}
+const TASK_KIND={todo:['ti-checklist','To-do'],followup:['ti-phone-call','Follow-up call'],service:['ti-phone','Service due call']};
+function taskItemRow(it,showDate){const [ic,kl]=TASK_KIND[it.kind];return `<div class="cal-task k-${it.kind}" onclick="${it.open}"><i class="ti ${ic}"></i><div style="min-width:0;flex:1"><div class="ct-title">${esc(it.title)}</div><div class="ct-sub">${[showDate?fmtDate(it.date):'',it.time?fmtTime(it.time):'',esc(it.sub),kl].filter(Boolean).join(' \u00b7 ')}</div>${it.cust&&it.kind!=='todo'?callLineBadge(it.cust,'line-badge-row'):''}</div></div>`;}
+function calTasksOn(key){return calShowTasks()?allTaskItems().filter(it=>it.date===key):[];}
+function calDayTasksHtml(key){if(!calShowTasks())return '';const its=calTasksOn(key);return `<div class="cal-task-list"><div class="eyebrow" style="margin-bottom:8px"><i class="ti ti-checklist"></i> Tasks \u00b7 ${its.length}</div>${its.length?its.map(it=>taskItemRow(it,false)).join(''):'<p class="hint" style="margin:0">No tasks on this day.</p>'}</div>`;}
+function calWeekTaskStrip(days,GUT,COLW){if(!calShowTasks())return '';const all=allTaskItems();
+  return `<div style="display:flex;margin-top:6px"><div style="width:${GUT}px;flex-shrink:0;font-size:9px;color:var(--ink-400);padding-top:4px;text-align:right;padding-right:6px">Tasks</div>${days.map(k=>{const its=all.filter(it=>it.date===k);return `<div class="cal-week-tasks" style="width:${COLW}px">${its.map(it=>`<div class="cwt k-${it.kind}" onclick="${it.open}" title="${esc(it.title+' \u00b7 '+it.sub)}"><i class="ti ${TASK_KIND[it.kind][0]}"></i> ${esc(it.title)}</div>`).join('')}</div>`;}).join('')}</div>`;}
 function weekStartKey(key){const p=key.split('-');const d=new Date(+p[0],+p[1]-1,+p[2]);d.setDate(d.getDate()-d.getDay());return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 
 function renderMonth(){
@@ -239,10 +270,11 @@ function renderMonth(){
   const monthName=['January','February','March','April','May','June','July','August','September','October','November','December'][month];
   const firstDay=new Date(year,month,1).getDay();const daysInMonth=new Date(year,month+1,0).getDate();
   const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;
-  const jobDates={};liveJobs().forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
+  const jobDates={};if(calShowJobs())liveJobs().forEach(j=>{if(j.date.startsWith(prefix)){const d=parseInt(j.date.slice(8,10));jobDates[d]=(jobDates[d]||0)+1;}});
+  const taskDates={};if(calShowTasks())allTaskItems().forEach(it=>{if(it.date.startsWith(prefix)){const d=parseInt(it.date.slice(8,10));taskDates[d]=(taskDates[d]||0)+1;}});
   let cells='';['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{cells+='<div class="cal-head">'+d+'</div>';});
   for(let i=0;i<firstDay;i++)cells+='<div class="cal-day blank"></div>';
-  for(let d=1;d<=daysInMonth;d++){const key=prefix+String(d).padStart(2,'0');const hasJob=jobDates[d];cells+=`<div class="cal-day${hasJob?' has-job':''}${key===todayKey?' today':''}" onclick="openCalDay('${key}')"><span class="daynum">${d}</span>${hasJob?`<span class="jobpill">${hasJob} job${hasJob>1?'s':''}</span>`:''}</div>`;}
+  for(let d=1;d<=daysInMonth;d++){const key=prefix+String(d).padStart(2,'0');const hasJob=jobDates[d];cells+=`<div class="cal-day${hasJob?' has-job':''}${key===todayKey?' today':''}" onclick="openCalDay('${key}')"><span class="daynum">${d}</span>${hasJob?`<span class="jobpill">${hasJob} job${hasJob>1?'s':''}</span>`:''}${taskDates[d]?`<span class="taskpill">${taskDates[d]} task${taskDates[d]>1?'s':''}</span>`:''}</div>`;}
   return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavMonth(-1)"><i class="ti ti-chevron-left"></i></button><h3 style="font-size:17px;font-weight:700;min-width:150px;text-align:center;letter-spacing:-.01em">${monthName} ${year}</h3><button class="btn btn-sm btn-icon" onclick="calNavMonth(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('month')}</div><div class="cal-grid">${cells}</div><p class="hint" style="margin-top:14px;text-align:center">Tap any day to open its full schedule.</p></div>`;
 }
 
@@ -255,7 +287,7 @@ function layoutDay(dayJobs){
 }
 
 function renderDaySchedule(){
-  const key=calDate;const dayJobs=liveJobs().filter(j=>j.date===key);
+  const key=calDate;const dayJobs=calShowJobs()?liveJobs().filter(j=>j.date===key):[];
   const H0=7,HH=60,GUT=58;
   const evs=layoutDay(dayJobs);
   const maxEnd=evs.reduce((m,e)=>Math.max(m,e.end),H0*60);
@@ -267,14 +299,14 @@ function renderDaySchedule(){
   const totalH=(H1-H0)*HH+12;
   const dp=key.split('-');const dObj=new Date(+dp[0],+dp[1]-1,+dp[2]);const dayName=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][dObj.getDay()];
   const isToday=key===dOff(0);
-  return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavDay(-1)"><i class="ti ti-chevron-left"></i></button><div><h3 style="font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap">${dayName}${isToday?' \u00b7 Today':''}</h3><div class="cell-mono" style="font-size:11px;color:var(--ink-500)">${fmtDate(key)}</div></div><button class="btn btn-sm btn-icon" onclick="calNavDay(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('day')}</div><div class="hint" style="margin-bottom:12px">${dayJobs.length} job${dayJobs.length!==1?'s':''} \u00b7 tap a job for full details</div><div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${blocks}</div></div>`;
+  return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavDay(-1)"><i class="ti ti-chevron-left"></i></button><div><h3 style="font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap">${dayName}${isToday?' \u00b7 Today':''}</h3><div class="cell-mono" style="font-size:11px;color:var(--ink-500)">${fmtDate(key)}</div></div><button class="btn btn-sm btn-icon" onclick="calNavDay(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('day')}</div>${calDayTasksHtml(key)}${calShowJobs()?`<div class="hint" style="margin-bottom:12px">${dayJobs.length} job${dayJobs.length!==1?'s':''} \u00b7 tap a job for full details</div><div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${blocks}</div>`:''}</div>`;
 }
 
 function renderWeek(){
   const start=weekStartKey(calDate);
   const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
   const H0=7,HH=48,GUT=44,COLW=128;
-  const dayEvs=days.map(k=>layoutDay(liveJobs().filter(j=>j.date===k)));
+  const dayEvs=days.map(k=>layoutDay(calShowJobs()?liveJobs().filter(j=>j.date===k):[]));
   const maxEnd=dayEvs.reduce((m,evs)=>evs.reduce((mm,e)=>Math.max(mm,e.end),m),H0*60);
   const H1=Math.max(20,Math.ceil(maxEnd/60));
   const totalW=GUT+7*COLW;const totalH=(H1-H0)*HH+10;
@@ -285,7 +317,7 @@ function renderWeek(){
   let seps='';for(let i=0;i<7;i++){const left=GUT+i*COLW;seps+=`<div style="position:absolute;top:0;bottom:0;left:${left}px;border-left:1px solid var(--line)"></div>`;}
   let blocks='';
   days.forEach((k,di)=>{const evs=dayEvs[di];evs.forEach(e=>{const j=e.job;const top=Math.max(0,((e.start-H0*60)/60)*HH);const height=(j.durationHours||2)*HH-3;const cw=COLW/e.cols;const left=GUT+di*COLW+e.col*cw+1;const w=cw-3;blocks+=`<div class="cal-event${j.status==='completed'?' done':''}" onclick="openJob(${j.id})" style="top:${top}px;left:${left}px;width:${w}px;height:${height}px;padding:3px 6px"><div class="cal-event-time" style="color:${j.status==='completed'?'var(--green)':'var(--ink-900)'}">${fmtTime(j.time)}</div><div class="cal-event-name" style="font-size:11px">${esc(j.customerName)}</div></div>`;});});
-  return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavWeek(-1)"><i class="ti ti-chevron-left"></i></button><h3 style="font-size:15px;font-weight:700;letter-spacing:-.01em">${fmtDate(start)} \u2013 ${fmtDate(addDays(start,6))}</h3><button class="btn btn-sm btn-icon" onclick="calNavWeek(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('week')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="min-width:${totalW}px">${header}<div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${seps}${blocks}</div></div></div><p class="hint" style="margin-top:10px;text-align:center">Tap a day to open its full schedule \u00b7 scroll sideways for the whole week.</p></div>`;
+  return `<div class="card"><div class="card-head"><div style="display:flex;align-items:center;gap:8px"><button class="btn btn-sm btn-icon" onclick="calNavWeek(-1)"><i class="ti ti-chevron-left"></i></button><h3 style="font-size:15px;font-weight:700;letter-spacing:-.01em">${fmtDate(start)} \u2013 ${fmtDate(addDays(start,6))}</h3><button class="btn btn-sm btn-icon" onclick="calNavWeek(1)"><i class="ti ti-chevron-right"></i></button><button class="btn btn-sm" onclick="calToday()">Today</button></div>${calToggle('week')}</div><div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><div style="min-width:${totalW}px">${header}${calWeekTaskStrip(days,GUT,COLW)}${calShowJobs()?`<div style="position:relative;height:${totalH}px;margin-top:4px">${grid}${seps}${blocks}</div>`:''}</div></div><p class="hint" style="margin-top:10px;text-align:center">Tap a day to open its full schedule \u00b7 scroll sideways for the whole week.</p></div>`;
 }
 
 /* ---------------------------------------------------------- FINANCIALS */
@@ -421,10 +453,10 @@ function userCard(u){
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
       <div class="user-avatar">${esc(((u.name||u.email||'?').trim()[0]||'?').toUpperCase())}</div>
       <div style="min-width:0;flex:1"><div style="font-weight:700;font-size:15px">${nm}${me?' <span class="badge">You</span>':''}</div><div class="hint" style="margin:0;overflow:hidden;text-overflow:ellipsis">${esc(u.email||'')}</div></div>
-      <span class="badge badge-ink">${owner?'Owner':'Worker'}</span>
+      ${owner||me?`<span class="badge badge-ink">${roleLabel(u.role)}</span>`:`<div class="segmented role-seg">${[['technician','Worker'],['office','Office']].map(x=>`<button class="${(u.role==='office'?'office':'technician')===x[0]?'on':''}" onclick="saveUserRole('${jsq(u.id)}','${x[0]}')">${x[1]}</button>`).join('')}</div>`}
       <span class="badge ${active?'badge-green':'badge-red'}">${active?'Active':'Deactivated'}</span>
     </div>
-    ${owner?'':'<div class="eyebrow" style="margin-bottom:8px">What they can see</div>'}
+    ${owner?'':`<p class="hint" style="margin:0 0 10px">${u.role==='office'?'Office: can see tasks on the calendar.':'Worker: sees only jobs on the calendar, and can be assigned to jobs.'}</p><div class="eyebrow" style="margin-bottom:8px">What they can see</div>`}
     ${access}
     ${actions}
   </div>`;
@@ -440,7 +472,7 @@ function renderUsers(){
       <div class="field"><label>Email</label><input type="email" id="new-user-email" placeholder="name@example.com"></div>
     </div>
     <div class="field-row">
-      <div class="field" style="margin:0"><label>Role</label><select id="new-user-role" onchange="document.getElementById('new-user-perms').style.display=this.value==='owner'?'none':''"><option value="technician">Worker</option><option value="owner">Owner (sees everything)</option></select></div>
+      <div class="field" style="margin:0"><label>Role</label><select id="new-user-role" onchange="document.getElementById('new-user-perms').style.display=this.value==='owner'?'none':''"><option value="technician">Worker (field tech)</option><option value="office">Office</option><option value="owner">Owner (sees everything)</option></select></div>
       <div class="field" style="margin:0"><label>Temporary password</label><input type="text" id="new-user-password" placeholder="At least 6 characters"></div>
     </div>
     <div id="new-user-perms" style="margin-top:14px"><div class="eyebrow" style="margin-bottom:8px">What they can see</div>${permCheckboxes('new-perm',DEFAULT_NEW_USER_PERMS)}</div>
@@ -461,6 +493,14 @@ async function saveUserPerms(id){
     toast('Access saved');
   }catch(err){console.error('saveUserPerms error',err);toast(err.message||'Error saving access');showView('users');return;}
   finally{boxes.forEach(b=>b.disabled=false);}
+}
+async function saveUserRole(id,role){
+  try{
+    const u=await manageUser('setRole',id,undefined,role);
+    if(u&&u.id)replaceCrmUser(u);
+    toast(role==='office'?'Set to Office':'Set to Worker');
+  }catch(err){console.error('saveUserRole error',err);toast(err.message||'Error changing role');}
+  showView('users');
 }
 async function userAction(action,id){
   try{

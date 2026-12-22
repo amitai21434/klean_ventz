@@ -10,6 +10,8 @@ let currentProfile=null;
 
 function isOwner(){return currentProfile&&currentProfile.role==='owner';}
 function isTechnician(){return currentProfile&&currentProfile.role==='technician';}
+function isOffice(){return currentProfile&&currentProfile.role==='office';}
+function roleLabel(r){return r==='owner'?'Owner':r==='office'?'Office':'Worker';}
 /* Sections an owner can turn on per user. The database enforces the same keys. */
 const PERM_SECTIONS=[
   ['customers','Customers','Customer list, contact info, notes'],

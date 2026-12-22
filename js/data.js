@@ -12,7 +12,8 @@ let LEAD_SOURCE_ROWS = [];
 let CRM_USERS = [];
 
 function qtyOf(j,id){return (j.serviceQtys&&j.serviceQtys[id])||1;}
-function assignableWorkers(){return (CRM_USERS||[]).filter(u=>u.role!=='owner'&&u.active!==false);}
+/* field workers only: owners and office staff don't go out on jobs */
+function assignableWorkers(){return (CRM_USERS||[]).filter(u=>u.role!=='owner'&&u.role!=='office'&&u.active!==false);}
 /* job cost = the expenses linked to that job in the Expenses tab */
 let JOB_COSTS={};
 function jobCost(j){
