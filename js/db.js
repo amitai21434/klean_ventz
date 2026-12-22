@@ -79,8 +79,8 @@ async function createCrmUserAccount({email,password,role,name,permissions}){
   }
   return camelize(data);
 }
-async function manageUser(action,userId,permissions){
-  const {data,error}=await supabaseBrowser.functions.invoke('manage-user',{body:{action,userId,permissions}});
+async function manageUser(action,userId,permissions,role){
+  const {data,error}=await supabaseBrowser.functions.invoke('manage-user',{body:{action,userId,permissions,role}});
   if(error){
     let msg=error.message;
     try{const b=await error.context.json();if(b&&b.error)msg=b.error;}catch(e){}

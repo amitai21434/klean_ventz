@@ -65,6 +65,20 @@ function taskGroupCards(taskList,emptyMsg){
   return lists;
 }
 
+/* Open = the usual overdue / today / upcoming / no date cards.
+   Upcoming = every future task (to-dos plus follow-up and service-due calls), however far out. */
+let TASK_FILTER='open';
+function setTaskFilter(f){TASK_FILTER=f;document.getElementById('content').innerHTML=renderTasks();}
+function taskFilterBar(){return `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px"><span class="eyebrow" style="margin:0">Show</span><div class="segmented">${[['open','Open'],['upcoming','Upcoming']].map(x=>`<button class="${TASK_FILTER===x[0]?'on':''}" onclick="setTaskFilter('${x[0]}')">${x[1]}</button>`).join('')}</div></div>`;}
+function renderUpcomingTasks(){
+  const today=dOff(0);
+  const items=allTaskItems().filter(it=>it.date>today);
+  if(!items.length)return `<div class="card"><div class="empty"><i class="ti ti-calendar"></i>Nothing scheduled after today.</div></div>`;
+  const mo=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const groups={};items.forEach(it=>{const k=it.date.slice(0,7);(groups[k]=groups[k]||[]).push(it);});
+  return `<p class="hint" style="margin:0 0 10px">${items.length} upcoming \u2014 to-dos plus follow-up and service-due calls, every date after today.</p>`+Object.keys(groups).sort().map(k=>{const [y,m]=k.split('-');return `<div class="card"><div class="card-head" style="margin-bottom:6px"><div class="eyebrow"><i class="ti ti-calendar"></i> ${mo[+m-1]} ${y}</div><span class="badge badge-ink">${groups[k].length}</span></div>${groups[k].map(it=>taskItemRow(it,true)).join('')}</div>`;}).join('');
+}
+
 function renderTasks(){
   const quickAdd=`<div class="card">
     <div class="eyebrow" style="margin-bottom:12px"><i class="ti ti-plus"></i> Quick add</div>
@@ -75,6 +89,7 @@ function renderTasks(){
     <p class="hint" style="margin-top:10px">Added with today\u2019s date. Tap a task to set a date, time, or link a customer.</p>
   </div>`;
 
+  if(TASK_FILTER==='upcoming')return `${quickAdd}${taskFilterBar()}${renderUpcomingTasks()}`;
   if(typeof isOwner==='function'&&isOwner()&&CRM_USERS.length>1){
     const myId=typeof currentProfile!=='undefined'&&currentProfile?currentProfile.id:null;
     const workers=CRM_USERS.filter(u=>u.id!==myId&&(u.role||'').toLowerCase()!=='owner');
@@ -85,14 +100,14 @@ function renderTasks(){
       const wName=w.name||w.email||'Worker';
       workerCols+=`<div><div class="section-title" style="margin-bottom:10px"><i class="ti ti-user"></i> ${tEsc(wName)}</div>${taskGroupCards(wTasks,'No tasks assigned to '+tEsc(wName)+'.')}</div>`;
     });
-    return `${quickAdd}
+    return `${quickAdd}${taskFilterBar()}
     <div class="grid2" style="align-items:start;margin-top:0">
       <div><div class="section-title" style="margin-bottom:10px"><i class="ti ti-user-circle"></i> My tasks</div>${taskGroupCards(myTasks,'No tasks yet. Add your first one above.')}</div>
       <div>${workerCols||'<div class="card"><div class="empty"><i class="ti ti-users"></i>No workers yet. Add people in the Users tab.</div></div>'}</div>
     </div>`;
   }
 
-  return `${quickAdd}${taskGroupCards(tasks,'No tasks yet. Add your first one above \u2014 anything you need to remember to do.')}`;
+  return `${quickAdd}${taskFilterBar()}${taskGroupCards(tasks,'No tasks yet. Add your first one above \u2014 anything you need to remember to do.')}`;
 }
 
 function taskListRow(t){

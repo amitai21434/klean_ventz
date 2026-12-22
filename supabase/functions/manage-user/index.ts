@@ -35,6 +35,15 @@ Deno.serve(async (req) => {
   const activeOwners = async () => (await admin.from("users").select("id", { count: "exact", head: true }).eq("role", "owner").eq("active", true)).count || 0;
   const pick = "id,email,role,name,active,permissions";
 
+  // Worker (technician) or Office. Owners are never changed here.
+  if (action === "setRole") {
+    const role = String(body.role || "");
+    if (!["technician", "office"].includes(role)) return json({ error: "Invalid role" }, 400);
+    if (target.role === "owner") return json({ error: "Owners can't be changed here" }, 400);
+    const { data, error } = await admin.from("users").update({ role }).eq("id", id).select(pick).single();
+    if (error) return json({ error: error.message }, 500);
+    return json(data);
+  }
   if (action === "setPermissions") {
     if (target.role === "owner") return json({ error: "Owners always have full access" }, 400);
     const perms = Array.isArray(body.permissions) ? [...new Set(body.permissions.map(String))] : null;
